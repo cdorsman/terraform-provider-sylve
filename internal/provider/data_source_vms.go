@@ -24,17 +24,17 @@ type VMsDataSource struct {
 }
 
 type VMsDataSourceModel struct {
-	ID  types.String `tfsdk:"id"`
+	ID  types.String  `tfsdk:"id"`
 	VMs []VMDataModel `tfsdk:"vms"`
 }
 
 type VMDataModel struct {
-	Rid         types.String `tfsdk:"rid"`
+	Rid         types.Int64  `tfsdk:"rid"`
 	Name        types.String `tfsdk:"name"`
 	Description types.String `tfsdk:"description"`
-	CPUs        types.Int32  `tfsdk:"cpus"`
+	CPUs        types.Int64  `tfsdk:"cpus"`
 	RAM         types.Int64  `tfsdk:"ram"`
-	Status      types.String `tfsdk:"status"`
+	State       types.Int64  `tfsdk:"state"`
 }
 
 func (d *VMsDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -54,8 +54,8 @@ func (d *VMsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, re
 				Computed:            true,
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						"rid": schema.StringAttribute{
-							MarkdownDescription: "Resource ID of the VM.",
+						"rid": schema.Int64Attribute{
+							MarkdownDescription: "Resource ID (RID) of the VM.",
 							Computed:            true,
 						},
 						"name": schema.StringAttribute{
@@ -66,16 +66,16 @@ func (d *VMsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, re
 							MarkdownDescription: "Description of the VM.",
 							Computed:            true,
 						},
-						"cpus": schema.Int32Attribute{
-							MarkdownDescription: "Number of CPUs.",
+						"cpus": schema.Int64Attribute{
+							MarkdownDescription: "Total virtual CPUs (sockets x cores x threads).",
 							Computed:            true,
 						},
 						"ram": schema.Int64Attribute{
 							MarkdownDescription: "RAM in bytes.",
 							Computed:            true,
 						},
-						"status": schema.StringAttribute{
-							MarkdownDescription: "Current status.",
+						"state": schema.Int64Attribute{
+							MarkdownDescription: "Numeric power state reported by Sylve.",
 							Computed:            true,
 						},
 					},
@@ -120,12 +120,12 @@ func (d *VMsDataSource) Read(ctx context.Context, req datasource.ReadRequest, re
 	var vmModels []VMDataModel
 	for _, vm := range vms {
 		vmModels = append(vmModels, VMDataModel{
-			Rid:         types.StringValue(vm.Rid),
+			Rid:         types.Int64Value(int64(vm.RID)),
 			Name:        types.StringValue(vm.Name),
 			Description: types.StringValue(vm.Description),
-			CPUs:        types.Int32Value(vm.CPUs),
+			CPUs:        types.Int64Value(vm.CPUSockets * vm.CPUCores * vm.CPUThreads),
 			RAM:         types.Int64Value(vm.RAM),
-			Status:      types.StringValue(vm.Status),
+			State:       types.Int64Value(vm.State),
 		})
 	}
 

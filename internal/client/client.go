@@ -20,11 +20,11 @@ func NewClient(baseURL, token string) *Client {
 	tlsConfig := &tls.Config{
 		InsecureSkipVerify: true,
 	}
-	
+
 	transport := &http.Transport{
 		TLSClientConfig: tlsConfig,
 	}
-	
+
 	return &Client{
 		BaseURL:    strings.TrimSuffix(baseURL, "/"),
 		Token:      token,
@@ -34,63 +34,72 @@ func NewClient(baseURL, token string) *Client {
 
 // VM Types
 type VM struct {
-	Rid         string `json:"rid,omitempty"`
+	RID         uint   `json:"rid"`
 	Name        string `json:"name"`
-	Description string `json:"description,omitempty"`
-	CPUs        int32  `json:"cpus,omitempty"`
-	RAM         int64  `json:"ram,omitempty"`
-	Status      string `json:"status,omitempty"`
-	CPUSockets  int32  `json:"CPUSockets,omitempty"`
-	CPUCores    int32  `json:"CPUCores,omitempty"`
-	CPUThreads  int32  `json:"CPUThreads,omitempty"`
-	RID         uint   `json:"RID,omitempty"`
-	TimeOffset  string `json:"TimeOffset,omitempty"`
+	Description string `json:"description"`
+	RAM         int64  `json:"ram"`
+	CPUSockets  int64  `json:"cpuSockets"`
+	CPUCores    int64  `json:"cpuCores"`
+	CPUThreads  int64  `json:"cpuThreads"`
+	TimeOffset  string `json:"timeOffset"`
+	State       int64  `json:"state"`
 }
 
 type VMCreateRequest struct {
-	Name        string `json:"name"`
-	Description string `json:"description,omitempty"`
-	RID         uint   `json:"RID"`
-	CPUSockets  int32  `json:"CPUSockets"`
-	CPUCores    int32  `json:"CPUCores"`
-	CPUThreads  int32  `json:"CPUThreads"`
-	RAM         int64  `json:"RAM"`
-	TimeOffset  string `json:"TimeOffset"`
+	RID                  uint   `json:"rid"`
+	Name                 string `json:"name"`
+	Description          string `json:"description,omitempty"`
+	CPUSockets           int64  `json:"cpuSockets"`
+	CPUCores             int64  `json:"cpuCores"`
+	CPUThreads           int64  `json:"cpuThreads"`
+	RAM                  int64  `json:"ram"`
+	TimeOffset           string `json:"timeOffset"`
+	StoragePool          string `json:"storagePool,omitempty"`
+	StorageSize          int64  `json:"storageSize,omitempty"`
+	StorageType          string `json:"storageType,omitempty"`
+	StorageEmulationType string `json:"storageEmulationType,omitempty"`
+	VNCEnabled           bool   `json:"vncEnabled"`
+	VNCPort              int64  `json:"vncPort,omitempty"`
 }
 
 // Jail Types
 type Jail struct {
-	CTID        uint32 `json:"ctid,omitempty"`
-	Name        string `json:"name"`
-	Description string `json:"description,omitempty"`
-	Status      string `json:"status,omitempty"`
-	Hostname    string `json:"hostname,omitempty"`
-	CPUs        int32  `json:"cpus,omitempty"`
-	RAM         int64  `json:"ram,omitempty"`
-	Pool        string `json:"pool,omitempty"`
-	Type        string `json:"type,omitempty"`
+	CTID           uint   `json:"ctId"`
+	Name           string `json:"name"`
+	Description    string `json:"description"`
+	Hostname       string `json:"hostname"`
+	Cores          int64  `json:"cores"`
+	Memory         int64  `json:"memory"`
+	Type           string `json:"type"`
+	ResourceLimits bool   `json:"resourceLimits"`
+	StartAtBoot    bool   `json:"startAtBoot"`
 }
 
 type JailCreateRequest struct {
-	CTID        uint32 `json:"ctid"`
-	Pool        string `json:"pool"`
-	Type        string `json:"type"`
-	Name        string `json:"name"`
-	Description string `json:"description,omitempty"`
-	Hostname    string `json:"hostname,omitempty"`
-	CPUs        int32  `json:"cpus,omitempty"`
-	RAM         int64  `json:"ram,omitempty"`
+	CTID           uint   `json:"ctId"`
+	Name           string `json:"name"`
+	Pool           string `json:"pool"`
+	Type           string `json:"type"`
+	BootstrapName  string `json:"bootstrapName,omitempty"`
+	SwitchName     string `json:"switchName,omitempty"`
+	DHCP           bool   `json:"dhcp"`
+	Description    string `json:"description,omitempty"`
+	Hostname       string `json:"hostname,omitempty"`
+	ResourceLimits bool   `json:"resourceLimits"`
+	Cores          int64  `json:"cores,omitempty"`
+	Memory         int64  `json:"memory,omitempty"`
+	StartAtBoot    bool   `json:"startAtBoot"`
 }
 
 // Network Types
 type NetworkInterface struct {
-	Name       string `json:"name"`
-	IPAddress  string `json:"ip_address,omitempty"`
-	Netmask    string `json:"netmask,omitempty"`
-	Gateway    string `json:"gateway,omitempty"`
-	MTU        int32  `json:"mtu,omitempty"`
-	Status     string `json:"status,omitempty"`
-	Type       string `json:"type,omitempty"`
+	Name      string `json:"name"`
+	IPAddress string `json:"ip_address,omitempty"`
+	Netmask   string `json:"netmask,omitempty"`
+	Gateway   string `json:"gateway,omitempty"`
+	MTU       int32  `json:"mtu,omitempty"`
+	Status    string `json:"status,omitempty"`
+	Type      string `json:"type,omitempty"`
 }
 
 type NetworkInterfaceUpdateRequest struct {
@@ -102,9 +111,8 @@ type NetworkInterfaceUpdateRequest struct {
 
 // System Types
 type SystemSettings struct {
-	Hostname string `json:"hostname,omitempty"`
-	Timezone string `json:"timezone,omitempty"`
-	DNSServers []string `json:"dns_servers,omitempty"`
+	Pools    []string `json:"pools"`
+	Services []string `json:"services"`
 }
 
 // API Response Wrapper
@@ -171,22 +179,13 @@ func (c *Client) doRequest(method, endpoint string, body interface{}) ([]byte, e
 }
 
 // VM Operations
-func (c *Client) CreateVM(vm *VMCreateRequest) (*VM, error) {
-	respBody, err := c.doRequest("POST", "/vm", vm)
-	if err != nil {
-		return nil, err
-	}
-
-	var result VM
-	if err := json.Unmarshal(respBody, &result); err != nil {
-		return nil, fmt.Errorf("error unmarshaling VM response: %w", err)
-	}
-
-	return &result, nil
+func (c *Client) CreateVM(vm *VMCreateRequest) error {
+	_, err := c.doRequest("POST", "/vm", vm)
+	return err
 }
 
-func (c *Client) GetVM(rid string) (*VM, error) {
-	respBody, err := c.doRequest("GET", fmt.Sprintf("/vm/%s", rid), nil)
+func (c *Client) GetVM(rid uint) (*VM, error) {
+	respBody, err := c.doRequest("GET", fmt.Sprintf("/vm/%d", rid), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -199,23 +198,34 @@ func (c *Client) GetVM(rid string) (*VM, error) {
 	return &vm, nil
 }
 
-func (c *Client) UpdateVM(rid string, updates map[string]interface{}) (*VM, error) {
-	endpoint := fmt.Sprintf("/vm/%s", rid)
-	respBody, err := c.doRequest("PATCH", endpoint, updates)
-	if err != nil {
-		return nil, err
-	}
-
-	var vm VM
-	if err := json.Unmarshal(respBody, &vm); err != nil {
-		return nil, fmt.Errorf("error unmarshaling VM response: %w", err)
-	}
-
-	return &vm, nil
+func (c *Client) UpdateVMName(rid uint, name string) error {
+	_, err := c.doRequest("PATCH", fmt.Sprintf("/vm/%d/name", rid), map[string]string{"name": name})
+	return err
 }
 
-func (c *Client) DeleteVM(rid string) error {
-	_, err := c.doRequest("DELETE", fmt.Sprintf("/vm/%s", rid), nil)
+func (c *Client) UpdateVMDescription(rid uint, description string) error {
+	_, err := c.doRequest("PATCH", fmt.Sprintf("/vm/%d/description", rid), map[string]string{"description": description})
+	return err
+}
+
+// UpdateVMCPU requires the VM to be shut off.
+func (c *Client) UpdateVMCPU(rid uint, sockets, cores, threads int64) error {
+	_, err := c.doRequest("PUT", fmt.Sprintf("/vm/%d/hardware/cpu", rid), map[string]int64{
+		"cpuSockets": sockets,
+		"cpuCores":   cores,
+		"cpuThreads": threads,
+	})
+	return err
+}
+
+// UpdateVMRAM requires the VM to be shut off.
+func (c *Client) UpdateVMRAM(rid uint, ram int64) error {
+	_, err := c.doRequest("PUT", fmt.Sprintf("/vm/%d/hardware/ram", rid), map[string]int64{"ram": ram})
+	return err
+}
+
+func (c *Client) DeleteVM(rid uint) error {
+	_, err := c.doRequest("DELETE", fmt.Sprintf("/vm/%d?deletemacs=true&deleterawdisks=true&deletevolumes=true", rid), nil)
 	return err
 }
 
@@ -234,22 +244,13 @@ func (c *Client) ListVMs() ([]VM, error) {
 }
 
 // Jail Operations
-func (c *Client) CreateJail(jail *JailCreateRequest) (*Jail, error) {
-	respBody, err := c.doRequest("POST", "/jail", jail)
-	if err != nil {
-		return nil, err
-	}
-
-	var result Jail
-	if err := json.Unmarshal(respBody, &result); err != nil {
-		return nil, fmt.Errorf("error unmarshaling Jail response: %w", err)
-	}
-
-	return &result, nil
+func (c *Client) CreateJail(jail *JailCreateRequest) error {
+	_, err := c.doRequest("POST", "/jail", jail)
+	return err
 }
 
-func (c *Client) GetJail(ctid string) (*Jail, error) {
-	respBody, err := c.doRequest("GET", fmt.Sprintf("/jail/%s", ctid), nil)
+func (c *Client) GetJail(ctid uint) (*Jail, error) {
+	respBody, err := c.doRequest("GET", fmt.Sprintf("/jail/%d", ctid), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -262,24 +263,28 @@ func (c *Client) GetJail(ctid string) (*Jail, error) {
 	return &jail, nil
 }
 
-func (c *Client) UpdateJail(ctid string, updates map[string]interface{}) (*Jail, error) {
-	// Jail updates are done via specific endpoints
-	endpoint := fmt.Sprintf("/jail/%s", ctid)
-	respBody, err := c.doRequest("PATCH", endpoint, updates)
-	if err != nil {
-		return nil, err
-	}
-
-	var jail Jail
-	if err := json.Unmarshal(respBody, &jail); err != nil {
-		return nil, fmt.Errorf("error unmarshaling Jail response: %w", err)
-	}
-
-	return &jail, nil
+func (c *Client) UpdateJailName(ctid uint, name string) error {
+	_, err := c.doRequest("PATCH", fmt.Sprintf("/jail/%d/name", ctid), map[string]string{"name": name})
+	return err
 }
 
-func (c *Client) DeleteJail(ctid string) error {
-	_, err := c.doRequest("DELETE", fmt.Sprintf("/jail/%s", ctid), nil)
+func (c *Client) UpdateJailDescription(ctid uint, description string) error {
+	_, err := c.doRequest("PATCH", fmt.Sprintf("/jail/%d/description", ctid), map[string]string{"description": description})
+	return err
+}
+
+func (c *Client) UpdateJailCores(ctid uint, cores int64) error {
+	_, err := c.doRequest("PUT", fmt.Sprintf("/jail/%d/hardware/cpu", ctid), map[string]int64{"cores": cores})
+	return err
+}
+
+func (c *Client) UpdateJailMemory(ctid uint, memory int64) error {
+	_, err := c.doRequest("PUT", fmt.Sprintf("/jail/%d/hardware/ram", ctid), map[string]int64{"memory": memory})
+	return err
+}
+
+func (c *Client) DeleteJail(ctid uint) error {
+	_, err := c.doRequest("DELETE", fmt.Sprintf("/jail/%d?deletemacs=true&deleterootfs=true", ctid), nil)
 	return err
 }
 
@@ -342,7 +347,7 @@ func (c *Client) ListNetworkInterfaces() ([]NetworkInterface, error) {
 
 // System Operations
 func (c *Client) GetSystemSettings() (*SystemSettings, error) {
-	respBody, err := c.doRequest("GET", "/basic/settings", nil)
+	respBody, err := c.doRequest("GET", "/system/basic-settings", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -355,16 +360,13 @@ func (c *Client) GetSystemSettings() (*SystemSettings, error) {
 	return &settings, nil
 }
 
-func (c *Client) UpdateSystemSettings(settings *SystemSettings) (*SystemSettings, error) {
-	respBody, err := c.doRequest("PUT", "/basic/settings", settings)
-	if err != nil {
-		return nil, err
-	}
+// SetUsablePools replaces the complete set of ZFS pools Sylve may use.
+func (c *Client) SetUsablePools(pools []string) error {
+	_, err := c.doRequest("PUT", "/system/basic-settings/pools", pools)
+	return err
+}
 
-	var result SystemSettings
-	if err := json.Unmarshal(respBody, &result); err != nil {
-		return nil, fmt.Errorf("error unmarshaling SystemSettings response: %w", err)
-	}
-
-	return &result, nil
+func (c *Client) SetServiceEnabled(service string, enabled bool) error {
+	_, err := c.doRequest("PATCH", fmt.Sprintf("/system/basic-settings/services/%s", service), map[string]bool{"enabled": enabled})
+	return err
 }

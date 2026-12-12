@@ -29,8 +29,10 @@ func New(version string) func() provider.Provider {
 
 // sylveProviderModel maps provider schema data to a Go type.
 type sylveProviderModel struct {
-	Host  types.String `tfsdk:"host"`
-	Token types.String `tfsdk:"token"`
+	Host     types.String `tfsdk:"host"`
+	Token    types.String `tfsdk:"token"`
+	Username types.String `tfsdk:"username"`
+	Password types.String `tfsdk:"password"`
 }
 
 
@@ -49,7 +51,16 @@ func (p *sylveProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp
 				Optional:            true,
 			},
 			"token": schema.StringAttribute{
-				MarkdownDescription: "API token for authentication with Sylve API. Can also be provided via SYLVE_TOKEN environment variable.",
+				MarkdownDescription: "API token for authentication with Sylve API. Can also be provided via SYLVE_TOKEN environment variable. Takes precedence over `username` and `password`.",
+				Optional:            true,
+				Sensitive:           true,
+			},
+			"username": schema.StringAttribute{
+				MarkdownDescription: "Sylve username used to log in when no `token` is set. Can also be provided via SYLVE_USERNAME environment variable.",
+				Optional:            true,
+			},
+			"password": schema.StringAttribute{
+				MarkdownDescription: "Sylve password used to log in when no `token` is set. Can also be provided via SYLVE_PASSWORD environment variable.",
 				Optional:            true,
 				Sensitive:           true,
 			},
@@ -106,6 +117,25 @@ func (p *sylveProvider) Configure(ctx context.Context, req provider.ConfigureReq
 		token = config.Token.ValueString()
 	}
 
+	username := os.Getenv("SYLVE_USERNAME")
+	password := os.Getenv("SYLVE_PASSWORD")
+
+	if !config.Username.IsNull() {
+		username = config.Username.ValueString()
+	}
+
+	if !config.Password.IsNull() {
+		password = config.Password.ValueString()
+	}
+
+	if config.Username.IsUnknown() || config.Password.IsUnknown() {
+		resp.Diagnostics.AddError(
+			"Unknown Sylve credentials",
+			"The username or password is not known yet. Set it statically or use the SYLVE_USERNAME and SYLVE_PASSWORD environment variables.",
+		)
+		return
+	}
+
 	// If any of the expected configurations are missing, return
 	// errors with provider-specific guidance.
 
@@ -119,13 +149,21 @@ func (p *sylveProvider) Configure(ctx context.Context, req provider.ConfigureReq
 		)
 	}
 
+	if token == "" && host != "" && username != "" && password != "" {
+		loggedIn, err := client.NewClient(host, "").Login(username, password)
+		if err != nil {
+			resp.Diagnostics.AddError("Unable to log in to Sylve", err.Error())
+			return
+		}
+		token = loggedIn
+	}
+
 	if token == "" {
 		resp.Diagnostics.AddAttributeError(
 			path.Root("token"),
-			"Missing Sylve API Token",
-			"The provider cannot create the Sylve API client as there is a missing or empty value for the Sylve API token. "+
-				"Set the token value in the configuration or use the SYLVE_TOKEN environment variable. "+
-				"If either is already set, ensure the value is not empty.",
+			"Missing Sylve credentials",
+			"The provider needs either an API token or a username and password. "+
+				"Set `token` (or SYLVE_TOKEN), or set `username` and `password` (or SYLVE_USERNAME and SYLVE_PASSWORD).",
 		)
 	}
 
@@ -155,7 +193,8 @@ func (p *sylveProvider) Resources(_ context.Context) []func() resource.Resource 
 	return []func() resource.Resource{
 		NewVMResource,
 		NewJailResource,
-		NewNetworkInterfaceResource,
+		NewNetworkObjectResource,
+		NewNetworkSwitchResource,
 		NewSystemSettingsResource,
 		NewFirewallNATResource,
 		NewZFSDatasetResource,

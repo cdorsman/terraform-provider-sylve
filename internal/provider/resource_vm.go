@@ -3,9 +3,18 @@ package provider
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"terraform-provider-sylve/internal/client"
 )
@@ -24,17 +33,20 @@ type VMResource struct {
 }
 
 type VMResourceModel struct {
-	Rid         types.String `tfsdk:"rid"`
-	Name        types.String `tfsdk:"name"`
-	Description types.String `tfsdk:"description"`
-	CPUs        types.Int32  `tfsdk:"cpus"`
-	RAM         types.Int64  `tfsdk:"ram"`
-	Status      types.String `tfsdk:"status"`
-	RID         types.Int64  `tfsdk:"disk_id"`
-	CPUSockets  types.Int32  `tfsdk:"cpu_sockets"`
-	CPUCores    types.Int32  `tfsdk:"cpu_cores"`
-	CPUThreads  types.Int32  `tfsdk:"cpu_threads"`
-	TimeOffset  types.String `tfsdk:"time_offset"`
+	RID                  types.Int64  `tfsdk:"rid"`
+	Name                 types.String `tfsdk:"name"`
+	Description          types.String `tfsdk:"description"`
+	CPUSockets           types.Int64  `tfsdk:"cpu_sockets"`
+	CPUCores             types.Int64  `tfsdk:"cpu_cores"`
+	CPUThreads           types.Int64  `tfsdk:"cpu_threads"`
+	RAM                  types.Int64  `tfsdk:"ram"`
+	TimeOffset           types.String `tfsdk:"time_offset"`
+	StoragePool          types.String `tfsdk:"storage_pool"`
+	StorageSize          types.Int64  `tfsdk:"storage_size"`
+	StorageType          types.String `tfsdk:"storage_type"`
+	StorageEmulationType types.String `tfsdk:"storage_emulation_type"`
+	VNCEnabled           types.Bool   `tfsdk:"vnc_enabled"`
+	VNCPort              types.Int64  `tfsdk:"vnc_port"`
 }
 
 func (r *VMResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -42,12 +54,15 @@ func (r *VMResource) Metadata(_ context.Context, req resource.MetadataRequest, r
 }
 
 func (r *VMResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	replaceStr := []planmodifier.String{stringplanmodifier.RequiresReplace()}
+
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages a Sylve virtual machine.",
+		MarkdownDescription: "Manages a Sylve virtual machine. CPU and RAM changes require the VM to be shut off.",
 		Attributes: map[string]schema.Attribute{
-			"rid": schema.StringAttribute{
-				MarkdownDescription: "The unique resource identifier for the VM.",
-				Computed:            true,
+			"rid": schema.Int64Attribute{
+				MarkdownDescription: "The VM identifier (RID) to assign. Must be unique on the Sylve node. Changing it recreates the VM.",
+				Required:            true,
+				PlanModifiers:       []planmodifier.Int64{int64planmodifier.RequiresReplace()},
 			},
 			"name": schema.StringAttribute{
 				MarkdownDescription: "The name of the virtual machine.",
@@ -56,20 +71,18 @@ func (r *VMResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *r
 			"description": schema.StringAttribute{
 				MarkdownDescription: "A description of the virtual machine.",
 				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
 			},
-			"disk_id": schema.Int64Attribute{
-				MarkdownDescription: "The disk resource ID for the VM storage.",
-				Required:            true,
-			},
-			"cpu_sockets": schema.Int32Attribute{
+			"cpu_sockets": schema.Int64Attribute{
 				MarkdownDescription: "Number of CPU sockets.",
 				Required:            true,
 			},
-			"cpu_cores": schema.Int32Attribute{
+			"cpu_cores": schema.Int64Attribute{
 				MarkdownDescription: "Number of CPU cores per socket.",
 				Required:            true,
 			},
-			"cpu_threads": schema.Int32Attribute{
+			"cpu_threads": schema.Int64Attribute{
 				MarkdownDescription: "Number of CPU threads per core.",
 				Required:            true,
 			},
@@ -78,16 +91,43 @@ func (r *VMResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *r
 				Required:            true,
 			},
 			"time_offset": schema.StringAttribute{
-				MarkdownDescription: "Time offset for the VM (e.g., '0' for UTC).",
+				MarkdownDescription: "Guest clock base: `utc` or `localtime`. Changing it recreates the VM.",
 				Optional:            true,
-			},
-			"cpus": schema.Int32Attribute{
-				MarkdownDescription: "Number of virtual CPUs (deprecated, use cpu_sockets/cores/threads).",
 				Computed:            true,
+				Default:             stringdefault.StaticString("utc"),
+				PlanModifiers:       replaceStr,
 			},
-			"status": schema.StringAttribute{
-				MarkdownDescription: "The current status of the VM (read-only).",
+			"storage_pool": schema.StringAttribute{
+				MarkdownDescription: "ZFS pool (as registered in Sylve) that holds the VM's disk. Required when `storage_type` is `raw` or `zvol`. Changing it recreates the VM.",
+				Optional:            true,
+				PlanModifiers:       replaceStr,
+			},
+			"storage_size": schema.Int64Attribute{
+				MarkdownDescription: "Size in bytes of the VM's disk. Changing it recreates the VM.",
+				Optional:            true,
+				PlanModifiers:       []planmodifier.Int64{int64planmodifier.RequiresReplace()},
+			},
+			"storage_type": schema.StringAttribute{
+				MarkdownDescription: "Disk type: `raw`, `zvol`, `image`, `filesystem` or `none`. Changing it recreates the VM.",
+				Optional:            true,
+				PlanModifiers:       replaceStr,
+			},
+			"storage_emulation_type": schema.StringAttribute{
+				MarkdownDescription: "Disk controller emulation: `virtio-blk`, `virtio-9p`, `ahci-hd`, `ahci-cd` or `nvme`. Changing it recreates the VM.",
+				Optional:            true,
+				PlanModifiers:       replaceStr,
+			},
+			"vnc_enabled": schema.BoolAttribute{
+				MarkdownDescription: "Whether to expose a VNC console. Defaults to `false`. Changing it recreates the VM.",
+				Optional:            true,
 				Computed:            true,
+				Default:             booldefault.StaticBool(false),
+				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.RequiresReplace()},
+			},
+			"vnc_port": schema.Int64Attribute{
+				MarkdownDescription: "VNC port (1-65535). Required when `vnc_enabled` is `true`. Changing it recreates the VM.",
+				Optional:            true,
+				PlanModifiers:       []planmodifier.Int64{int64planmodifier.RequiresReplace()},
 			},
 		},
 	}
@@ -119,39 +159,27 @@ func (r *VMResource) Create(ctx context.Context, req resource.CreateRequest, res
 		return
 	}
 
-	// Set default TimeOffset if not provided
-	timeOffset := data.TimeOffset.ValueString()
-	if timeOffset == "" {
-		timeOffset = "0"
-	}
-
 	createReq := &client.VMCreateRequest{
-		Name:        data.Name.ValueString(),
-		Description: data.Description.ValueString(),
-		RID:         uint(data.RID.ValueInt64()),
-		CPUSockets:  data.CPUSockets.ValueInt32(),
-		CPUCores:    data.CPUCores.ValueInt32(),
-		CPUThreads:  data.CPUThreads.ValueInt32(),
-		RAM:         data.RAM.ValueInt64(),
-		TimeOffset:  timeOffset,
+		RID:                  uint(data.RID.ValueInt64()),
+		Name:                 data.Name.ValueString(),
+		Description:          data.Description.ValueString(),
+		CPUSockets:           data.CPUSockets.ValueInt64(),
+		CPUCores:             data.CPUCores.ValueInt64(),
+		CPUThreads:           data.CPUThreads.ValueInt64(),
+		RAM:                  data.RAM.ValueInt64(),
+		TimeOffset:           data.TimeOffset.ValueString(),
+		StoragePool:          data.StoragePool.ValueString(),
+		StorageSize:          data.StorageSize.ValueInt64(),
+		StorageType:          data.StorageType.ValueString(),
+		StorageEmulationType: data.StorageEmulationType.ValueString(),
+		VNCEnabled:           data.VNCEnabled.ValueBool(),
+		VNCPort:              data.VNCPort.ValueInt64(),
 	}
 
-	vm, err := r.client.CreateVM(createReq)
-	if err != nil {
+	if err := r.client.CreateVM(createReq); err != nil {
 		resp.Diagnostics.AddError("Error creating VM", err.Error())
 		return
 	}
-
-	data.Rid = types.StringValue(vm.Rid)
-	data.Name = types.StringValue(vm.Name)
-	data.Description = types.StringValue(vm.Description)
-	data.CPUSockets = types.Int32Value(vm.CPUSockets)
-	data.CPUCores = types.Int32Value(vm.CPUCores)
-	data.CPUThreads = types.Int32Value(vm.CPUThreads)
-	data.RAM = types.Int64Value(vm.RAM)
-	data.Status = types.StringValue(vm.Status)
-	data.TimeOffset = types.StringValue(vm.TimeOffset)
-	data.RID = types.Int64Value(int64(vm.RID))
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
@@ -165,84 +193,69 @@ func (r *VMResource) Read(ctx context.Context, req resource.ReadRequest, resp *r
 		return
 	}
 
-	vm, err := r.client.GetVM(data.Rid.ValueString())
+	vm, err := r.client.GetVM(uint(data.RID.ValueInt64()))
 	if err != nil {
+		if strings.Contains(err.Error(), "(404)") {
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		resp.Diagnostics.AddError("Error reading VM", err.Error())
 		return
 	}
 
+	data.RID = types.Int64Value(int64(vm.RID))
 	data.Name = types.StringValue(vm.Name)
 	data.Description = types.StringValue(vm.Description)
-	data.CPUSockets = types.Int32Value(vm.CPUSockets)
-	data.CPUCores = types.Int32Value(vm.CPUCores)
-	data.CPUThreads = types.Int32Value(vm.CPUThreads)
+	data.CPUSockets = types.Int64Value(vm.CPUSockets)
+	data.CPUCores = types.Int64Value(vm.CPUCores)
+	data.CPUThreads = types.Int64Value(vm.CPUThreads)
 	data.RAM = types.Int64Value(vm.RAM)
-	data.Status = types.StringValue(vm.Status)
 	data.TimeOffset = types.StringValue(vm.TimeOffset)
-	data.RID = types.Int64Value(int64(vm.RID))
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
 func (r *VMResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var data VMResourceModel
+	var plan, state VMResourceModel
 
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	updates := make(map[string]interface{})
+	rid := uint(plan.RID.ValueInt64())
 
-	var stateData VMResourceModel
-	resp.Diagnostics.Append(req.State.Get(ctx, &stateData)...)
-
-	if stateData.Name.ValueString() != data.Name.ValueString() {
-		updates["name"] = data.Name.ValueString()
+	if !plan.Name.Equal(state.Name) {
+		if err := r.client.UpdateVMName(rid, plan.Name.ValueString()); err != nil {
+			resp.Diagnostics.AddError("Error updating VM name", err.Error())
+			return
+		}
 	}
 
-	if stateData.Description.ValueString() != data.Description.ValueString() {
-		updates["description"] = data.Description.ValueString()
+	if !plan.Description.Equal(state.Description) {
+		if err := r.client.UpdateVMDescription(rid, plan.Description.ValueString()); err != nil {
+			resp.Diagnostics.AddError("Error updating VM description", err.Error())
+			return
+		}
 	}
 
-	if !stateData.CPUSockets.Equal(data.CPUSockets) {
-		updates["CPUSockets"] = data.CPUSockets.ValueInt32()
+	if !plan.CPUSockets.Equal(state.CPUSockets) || !plan.CPUCores.Equal(state.CPUCores) || !plan.CPUThreads.Equal(state.CPUThreads) {
+		if err := r.client.UpdateVMCPU(rid, plan.CPUSockets.ValueInt64(), plan.CPUCores.ValueInt64(), plan.CPUThreads.ValueInt64()); err != nil {
+			resp.Diagnostics.AddError("Error updating VM CPU (the VM must be shut off)", err.Error())
+			return
+		}
 	}
 
-	if !stateData.CPUCores.Equal(data.CPUCores) {
-		updates["CPUCores"] = data.CPUCores.ValueInt32()
+	if !plan.RAM.Equal(state.RAM) {
+		if err := r.client.UpdateVMRAM(rid, plan.RAM.ValueInt64()); err != nil {
+			resp.Diagnostics.AddError("Error updating VM RAM (the VM must be shut off)", err.Error())
+			return
+		}
 	}
 
-	if !stateData.CPUThreads.Equal(data.CPUThreads) {
-		updates["CPUThreads"] = data.CPUThreads.ValueInt32()
-	}
-
-	if !stateData.RAM.Equal(data.RAM) {
-		updates["RAM"] = data.RAM.ValueInt64()
-	}
-
-	if len(updates) == 0 {
-		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
-		return
-	}
-
-	vm, err := r.client.UpdateVM(data.Rid.ValueString(), updates)
-	if err != nil {
-		resp.Diagnostics.AddError("Error updating VM", err.Error())
-		return
-	}
-
-	data.Name = types.StringValue(vm.Name)
-	data.Description = types.StringValue(vm.Description)
-	data.CPUSockets = types.Int32Value(vm.CPUSockets)
-	data.CPUCores = types.Int32Value(vm.CPUCores)
-	data.CPUThreads = types.Int32Value(vm.CPUThreads)
-	data.RAM = types.Int64Value(vm.RAM)
-	data.Status = types.StringValue(vm.Status)
-	data.TimeOffset = types.StringValue(vm.TimeOffset)
-
-	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
 func (r *VMResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -254,9 +267,18 @@ func (r *VMResource) Delete(ctx context.Context, req resource.DeleteRequest, res
 		return
 	}
 
-	err := r.client.DeleteVM(data.Rid.ValueString())
-	if err != nil {
+	if err := r.client.DeleteVM(uint(data.RID.ValueInt64())); err != nil {
 		resp.Diagnostics.AddError("Error deleting VM", err.Error())
 		return
 	}
+}
+
+func (r *VMResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	rid, err := strconv.ParseInt(req.ID, 10, 64)
+	if err != nil {
+		resp.Diagnostics.AddError("Invalid VM RID", fmt.Sprintf("Expected a numeric RID, got %q.", req.ID))
+		return
+	}
+
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("rid"), rid)...)
 }

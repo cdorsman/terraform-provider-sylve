@@ -29,13 +29,13 @@ type JailsDataSourceModel struct {
 }
 
 type JailDataModel struct {
-	Ctid        types.String `tfsdk:"ctid"`
+	Ctid        types.Int64  `tfsdk:"ctid"`
 	Name        types.String `tfsdk:"name"`
 	Description types.String `tfsdk:"description"`
 	Hostname    types.String `tfsdk:"hostname"`
-	CPUs        types.Int32  `tfsdk:"cpus"`
-	RAM         types.Int64  `tfsdk:"ram"`
-	Status      types.String `tfsdk:"status"`
+	Cores       types.Int64  `tfsdk:"cores"`
+	Memory      types.Int64  `tfsdk:"memory"`
+	Type        types.String `tfsdk:"type"`
 }
 
 func (d *JailsDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -55,8 +55,8 @@ func (d *JailsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, 
 				Computed:            true,
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						"ctid": schema.StringAttribute{
-							MarkdownDescription: "Container ID of the jail.",
+						"ctid": schema.Int64Attribute{
+							MarkdownDescription: "Container ID (CTID) of the jail.",
 							Computed:            true,
 						},
 						"name": schema.StringAttribute{
@@ -71,16 +71,16 @@ func (d *JailsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, 
 							MarkdownDescription: "Hostname of the jail.",
 							Computed:            true,
 						},
-						"cpus": schema.Int32Attribute{
-							MarkdownDescription: "Number of CPUs.",
+						"cores": schema.Int64Attribute{
+							MarkdownDescription: "CPU core limit (0 when no resource limits are set).",
 							Computed:            true,
 						},
-						"ram": schema.Int64Attribute{
-							MarkdownDescription: "RAM in bytes.",
+						"memory": schema.Int64Attribute{
+							MarkdownDescription: "Memory limit in bytes (0 when no resource limits are set).",
 							Computed:            true,
 						},
-						"status": schema.StringAttribute{
-							MarkdownDescription: "Current status.",
+						"type": schema.StringAttribute{
+							MarkdownDescription: "Jail type: `freebsd` or `linux`.",
 							Computed:            true,
 						},
 					},
@@ -125,13 +125,13 @@ func (d *JailsDataSource) Read(ctx context.Context, req datasource.ReadRequest, 
 	var jailModels []JailDataModel
 	for _, jail := range jails {
 		jailModels = append(jailModels, JailDataModel{
-			Ctid:        types.StringValue(fmt.Sprintf("%d", jail.CTID)),
+			Ctid:        types.Int64Value(int64(jail.CTID)),
 			Name:        types.StringValue(jail.Name),
 			Description: types.StringValue(jail.Description),
 			Hostname:    types.StringValue(jail.Hostname),
-			CPUs:        types.Int32Value(jail.CPUs),
-			RAM:         types.Int64Value(jail.RAM),
-			Status:      types.StringValue(jail.Status),
+			Cores:       types.Int64Value(jail.Cores),
+			Memory:      types.Int64Value(jail.Memory),
+			Type:        types.StringValue(jail.Type),
 		})
 	}
 
