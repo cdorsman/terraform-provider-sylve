@@ -45,6 +45,7 @@ type JailResourceModel struct {
 	Cores         types.Int64  `tfsdk:"cores"`
 	Memory        types.Int64  `tfsdk:"memory"`
 	StartAtBoot   types.Bool   `tfsdk:"start_at_boot"`
+	StartOnCreate types.Bool   `tfsdk:"start_on_create"`
 }
 
 func (r *JailResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -123,6 +124,12 @@ func (r *JailResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				Default:             booldefault.StaticBool(false),
 				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.RequiresReplace()},
 			},
+			"start_on_create": schema.BoolAttribute{
+				MarkdownDescription: "Whether to start the jail after it is created. Defaults to `false`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             booldefault.StaticBool(false),
+			},
 		},
 	}
 }
@@ -181,6 +188,13 @@ func (r *JailResource) Create(ctx context.Context, req resource.CreateRequest, r
 	}
 
 	data.Hostname = types.StringValue(jail.Hostname)
+
+	if data.StartOnCreate.ValueBool() {
+		if err := r.client.StartJail(createReq.CTID); err != nil {
+			resp.Diagnostics.AddError("Error starting jail after creation", err.Error())
+			return
+		}
+	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

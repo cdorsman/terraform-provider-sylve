@@ -35,7 +35,6 @@ type sylveProviderModel struct {
 	Password types.String `tfsdk:"password"`
 }
 
-
 // Metadata returns the provider type name.
 func (p *sylveProvider) Metadata(_ context.Context, _ provider.MetadataRequest, resp *provider.MetadataResponse) {
 	resp.TypeName = "sylve"
@@ -192,6 +191,8 @@ func (p *sylveProvider) DataSources(_ context.Context) []func() datasource.DataS
 func (p *sylveProvider) Resources(_ context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		NewVMResource,
+		NewVMSnapshotResource,
+		NewVMSnapshotRestoreResource,
 		NewJailResource,
 		NewNetworkObjectResource,
 		NewNetworkSwitchResource,

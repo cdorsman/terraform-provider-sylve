@@ -47,6 +47,7 @@ type VMResourceModel struct {
 	StorageEmulationType types.String `tfsdk:"storage_emulation_type"`
 	VNCEnabled           types.Bool   `tfsdk:"vnc_enabled"`
 	VNCPort              types.Int64  `tfsdk:"vnc_port"`
+	StartOnCreate        types.Bool   `tfsdk:"start_on_create"`
 }
 
 func (r *VMResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -129,6 +130,12 @@ func (r *VMResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *r
 				Optional:            true,
 				PlanModifiers:       []planmodifier.Int64{int64planmodifier.RequiresReplace()},
 			},
+			"start_on_create": schema.BoolAttribute{
+				MarkdownDescription: "Whether to start the VM after it is created. Defaults to `false`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             booldefault.StaticBool(false),
+			},
 		},
 	}
 }
@@ -179,6 +186,13 @@ func (r *VMResource) Create(ctx context.Context, req resource.CreateRequest, res
 	if err := r.client.CreateVM(createReq); err != nil {
 		resp.Diagnostics.AddError("Error creating VM", err.Error())
 		return
+	}
+
+	if data.StartOnCreate.ValueBool() {
+		if err := r.client.StartVM(createReq.RID); err != nil {
+			resp.Diagnostics.AddError("Error starting VM after creation", err.Error())
+			return
+		}
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)

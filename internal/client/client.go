@@ -62,6 +62,24 @@ type VMCreateRequest struct {
 	VNCPort              int64  `json:"vncPort,omitempty"`
 }
 
+type VMSnapshot struct {
+	CreatedAt        string   `json:"createdAt"`
+	Description      string   `json:"description"`
+	ID               uint     `json:"id"`
+	Name             string   `json:"name"`
+	ParentSnapshotID uint     `json:"parentSnapshotId"`
+	RID              uint     `json:"rid"`
+	RootDatasets     []string `json:"rootDatasets"`
+	SnapshotName     string   `json:"snapshotName"`
+	UpdatedAt        string   `json:"updatedAt"`
+	VMID             uint     `json:"vmId"`
+}
+
+type VMSnapshotCreateRequest struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+}
+
 // Jail Types
 type Jail struct {
 	CTID           uint   `json:"ctId"`
@@ -184,6 +202,11 @@ func (c *Client) CreateVM(vm *VMCreateRequest) error {
 	return err
 }
 
+func (c *Client) StartVM(rid uint) error {
+	_, err := c.doRequest("POST", fmt.Sprintf("/vm/%d/actions/start", rid), nil)
+	return err
+}
+
 func (c *Client) GetVM(rid uint) (*VM, error) {
 	respBody, err := c.doRequest("GET", fmt.Sprintf("/vm/%d", rid), nil)
 	if err != nil {
@@ -243,9 +266,52 @@ func (c *Client) ListVMs() ([]VM, error) {
 	return vms, nil
 }
 
+func (c *Client) CreateVMSnapshot(rid uint, snapshot *VMSnapshotCreateRequest) (*VMSnapshot, error) {
+	respBody, err := c.doRequest("POST", fmt.Sprintf("/vm/%d/snapshots", rid), snapshot)
+	if err != nil {
+		return nil, err
+	}
+
+	var result VMSnapshot
+	if err := json.Unmarshal(respBody, &result); err != nil {
+		return nil, fmt.Errorf("error unmarshaling VM snapshot response: %w", err)
+	}
+
+	return &result, nil
+}
+
+func (c *Client) ListVMSnapshots(rid uint) ([]VMSnapshot, error) {
+	respBody, err := c.doRequest("GET", fmt.Sprintf("/vm/%d/snapshots", rid), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var snapshots []VMSnapshot
+	if err := json.Unmarshal(respBody, &snapshots); err != nil {
+		return nil, fmt.Errorf("error unmarshaling VM snapshots response: %w", err)
+	}
+
+	return snapshots, nil
+}
+
+func (c *Client) DeleteVMSnapshot(rid, snapshotID uint) error {
+	_, err := c.doRequest("DELETE", fmt.Sprintf("/vm/%d/snapshots/%d", rid, snapshotID), nil)
+	return err
+}
+
+func (c *Client) RestoreVMSnapshot(rid, snapshotID uint) error {
+	_, err := c.doRequest("POST", fmt.Sprintf("/vm/%d/snapshots/%d/rollback", rid, snapshotID), nil)
+	return err
+}
+
 // Jail Operations
 func (c *Client) CreateJail(jail *JailCreateRequest) error {
 	_, err := c.doRequest("POST", "/jail", jail)
+	return err
+}
+
+func (c *Client) StartJail(ctid uint) error {
+	_, err := c.doRequest("POST", fmt.Sprintf("/jail/%d/actions/start", ctid), nil)
 	return err
 }
 
