@@ -1,0 +1,152 @@
+package client
+
+import (
+	"encoding/json"
+	"fmt"
+)
+
+type NetworkObject struct {
+	ID      int64  `json:"id"`
+	Name    string `json:"name"`
+	Type    string `json:"type"`
+	Entries []struct {
+		Value string `json:"value"`
+	} `json:"entries"`
+}
+
+func (o *NetworkObject) Values() []string {
+	values := make([]string, 0, len(o.Entries))
+	for _, e := range o.Entries {
+		values = append(values, e.Value)
+	}
+	return values
+}
+
+type NetworkObjectRequest struct {
+	Name   string   `json:"name"`
+	Type   string   `json:"type"`
+	Values []string `json:"values"`
+}
+
+func (c *Client) CreateNetworkObject(req *NetworkObjectRequest) (int64, error) {
+	body, err := c.doRequest("POST", "/network/object", req)
+	if err != nil {
+		return 0, err
+	}
+
+	var id int64
+	if err := json.Unmarshal(body, &id); err != nil {
+		return 0, fmt.Errorf("error unmarshaling network object id: %w", err)
+	}
+
+	return id, nil
+}
+
+func (c *Client) ListNetworkObjects() ([]NetworkObject, error) {
+	body, err := c.doRequest("GET", "/network/object", nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var objects []NetworkObject
+	if err := json.Unmarshal(body, &objects); err != nil {
+		return nil, fmt.Errorf("error unmarshaling network objects: %w", err)
+	}
+
+	return objects, nil
+}
+
+// GetNetworkObject returns nil when no object with the given id exists.
+func (c *Client) GetNetworkObject(id int64) (*NetworkObject, error) {
+	objects, err := c.ListNetworkObjects()
+	if err != nil {
+		return nil, err
+	}
+
+	for i := range objects {
+		if objects[i].ID == id {
+			return &objects[i], nil
+		}
+	}
+
+	return nil, nil
+}
+
+func (c *Client) UpdateNetworkObject(id int64, req *NetworkObjectRequest) error {
+	_, err := c.doRequest("PUT", fmt.Sprintf("/network/object/%d", id), req)
+	return err
+}
+
+func (c *Client) DeleteNetworkObject(id int64) error {
+	_, err := c.doRequest("DELETE", fmt.Sprintf("/network/object/%d", id), nil)
+	return err
+}
+
+type StandardSwitch struct {
+	ID                  int64  `json:"id"`
+	Name                string `json:"name"`
+	MTU                 int64  `json:"mtu"`
+	Private             bool   `json:"private"`
+	BridgeMacMode       string `json:"bridgeMacMode"`
+	BridgeMacObjectID   *int64 `json:"bridgeMacObjectId"`
+	BridgeMacSourcePort string `json:"bridgeMacSourcePort"`
+	Ports               []struct {
+		Name string `json:"name"`
+	} `json:"ports"`
+}
+
+type StandardSwitchBridgeMac struct {
+	Mode        string `json:"mode"`
+	MacObjectID int64  `json:"macObjectId,omitempty"`
+	Port        string `json:"port,omitempty"`
+}
+
+type StandardSwitchRequest struct {
+	Name      string                  `json:"name"`
+	Private   bool                    `json:"private"`
+	MTU       int64                   `json:"mtu,omitempty"`
+	Ports     []string                `json:"ports,omitempty"`
+	BridgeMac StandardSwitchBridgeMac `json:"bridgeMac"`
+}
+
+func (c *Client) CreateStandardSwitch(req *StandardSwitchRequest) (int64, error) {
+	body, err := c.doRequest("POST", "/network/switch/standard", req)
+	if err != nil {
+		return 0, err
+	}
+
+	var id int64
+	if err := json.Unmarshal(body, &id); err != nil {
+		return 0, fmt.Errorf("error unmarshaling switch id: %w", err)
+	}
+
+	return id, nil
+}
+
+// GetStandardSwitch returns nil when no standard switch with the given id exists.
+func (c *Client) GetStandardSwitch(id int64) (*StandardSwitch, error) {
+	body, err := c.doRequest("GET", "/network/switch", nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var switches struct {
+		Standard []StandardSwitch `json:"standard"`
+	}
+	if err := json.Unmarshal(body, &switches); err != nil {
+		return nil, fmt.Errorf("error unmarshaling switches: %w", err)
+	}
+
+	for i := range switches.Standard {
+		if switches.Standard[i].ID == id {
+			return &switches.Standard[i], nil
+		}
+	}
+
+	return nil, nil
+}
+
+func (c *Client) DeleteStandardSwitch(id int64) error {
+	_, err := c.doRequest("DELETE", fmt.Sprintf("/network/switch/standard/%d", id), nil)
+	return err
+}
