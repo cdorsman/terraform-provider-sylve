@@ -140,3 +140,42 @@ func TestUpdateVMCloudInitSendsAllFields(t *testing.T) {
 		t.Fatalf("UpdateVMCloudInit() error = %v", err)
 	}
 }
+
+func TestCreateVMStorageFromImageSendsDownloadUUID(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+
+		if r.Method != http.MethodPost || r.URL.Path != "/api/vm/211/storage/from-image" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+
+		var request map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Errorf("decode from-image request: %v", err)
+		}
+		if request["downloadUUID"] != "3a1ab275-c5f3-5bac-9d6d-aa0ce9a196e0" || request["storageType"] != "zvol" || request["emulation"] != "virtio-blk" {
+			t.Errorf("from-image request = %+v", request)
+		}
+
+		fmt.Fprintln(w, `{"status":"success","data":{"id":15,"type":"zvol","name":"disk"}}`)
+	}))
+	defer server.Close()
+
+	c := NewClient(server.URL, "test-token")
+
+	storage, err := c.CreateVMStorageFromImage(211, &VMStorageFromImageRequest{
+		DownloadUUID: "3a1ab275-c5f3-5bac-9d6d-aa0ce9a196e0",
+		Name:         "disk",
+		Pool:         "zroot",
+		StorageType:  "zvol",
+		Emulation:    "virtio-blk",
+	})
+	if err != nil {
+		t.Fatalf("CreateVMStorageFromImage() error = %v", err)
+	}
+	if storage.ID != 15 {
+		t.Fatalf("storage.ID = %d, want 15", storage.ID)
+	}
+}

@@ -38,6 +38,31 @@ type VMStorageUpdateRequest struct {
 	BootOrder *int    `json:"bootOrder,omitempty"`
 }
 
+// VMStorageFromImageRequest creates a writable raw or ZVOL disk seeded from a Sylve download.
+type VMStorageFromImageRequest struct {
+	DownloadUUID string `json:"downloadUUID"`
+	Name         string `json:"name"`
+	Pool         string `json:"pool"`
+	StorageType  string `json:"storageType"`
+	Size         *int64 `json:"size,omitempty"`
+	Emulation    string `json:"emulation"`
+	BootOrder    *int   `json:"bootOrder,omitempty"`
+}
+
+func (c *Client) CreateVMStorageFromImage(rid uint, req *VMStorageFromImageRequest) (*VMStorage, error) {
+	body, err := c.doRequest("POST", fmt.Sprintf("/vm/%d/storage/from-image", rid), req)
+	if err != nil {
+		return nil, err
+	}
+
+	var storage VMStorage
+	if err := json.Unmarshal(body, &storage); err != nil {
+		return nil, fmt.Errorf("error unmarshaling VM storage response: %w", err)
+	}
+
+	return &storage, nil
+}
+
 func (c *Client) AttachVMStorage(rid uint, req *VMStorageAttachRequest) (*VMStorage, error) {
 	body, err := c.doRequest("POST", fmt.Sprintf("/vm/%d/storage", rid), req)
 	if err != nil {

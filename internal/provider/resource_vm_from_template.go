@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -37,6 +38,10 @@ type VMFromTemplateResourceModel struct {
 	RewriteCloudInitIdentity types.Bool   `tfsdk:"rewrite_cloud_init_identity"`
 	CloudInitPrefix          types.String `tfsdk:"cloud_init_prefix"`
 	CloudInitNetworkConfig   types.String `tfsdk:"cloud_init_network_config"`
+	InterfaceName            types.String `tfsdk:"interface_name"`
+	IPv4Address              types.String `tfsdk:"ipv4_address"`
+	IPv4Gateway              types.String `tfsdk:"ipv4_gateway"`
+	DNSServers               types.List   `tfsdk:"dns_servers"`
 }
 
 func (r *VMFromTemplateResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -74,9 +79,30 @@ func (r *VMFromTemplateResource) Schema(_ context.Context, _ resource.SchemaRequ
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"cloud_init_network_config": schema.StringAttribute{
-				MarkdownDescription: "Cloud-init network config for this VM only, replacing the template's. Use a different static IP per clone, or DHCP. Changing it recreates the VM.",
+				MarkdownDescription: "Raw cloud-init network config (netplan version 2 YAML) for this VM only, replacing the template's. Cannot be combined with `ipv4_address`. Changing it recreates the VM.",
 				Optional:            true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"interface_name": schema.StringAttribute{
+				MarkdownDescription: "Guest interface that gets the static address, for example `enp0s3`. Defaults to `enp0s3`. Used with `ipv4_address`. Changing it recreates the VM.",
+				Optional:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"ipv4_address": schema.StringAttribute{
+				MarkdownDescription: "Static IPv4 address in CIDR form, for example `10.10.10.50/24`. The provider writes a netplan config for `interface_name`, so the guest does not wait for DHCP. Cannot be combined with `cloud_init_network_config`. Changing it recreates the VM.",
+				Optional:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"ipv4_gateway": schema.StringAttribute{
+				MarkdownDescription: "IPv4 default gateway for `ipv4_address`, for example `10.10.10.1`. It must be in the same subnet. Changing it recreates the VM.",
+				Optional:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"dns_servers": schema.ListAttribute{
+				MarkdownDescription: "DNS servers for the static configuration, used with `ipv4_address`. Changing it recreates the VM.",
+				ElementType:         types.StringType,
+				Optional:            true,
+				PlanModifiers:       []planmodifier.List{listplanmodifier.RequiresReplace()},
 			},
 		},
 	}
@@ -115,6 +141,35 @@ func (r *VMFromTemplateResource) Create(ctx context.Context, req resource.Create
 		return
 	}
 
+	networkConfig := data.CloudInitNetworkConfig
+	if isKnownString(data.IPv4Address) {
+		if isKnownString(data.CloudInitNetworkConfig) {
+			resp.Diagnostics.AddError("Conflicting network settings", "Set either `ipv4_address` or `cloud_init_network_config`, not both.")
+			return
+		}
+		iface := "enp0s3"
+		if isKnownString(data.InterfaceName) {
+			iface = data.InterfaceName.ValueString()
+		}
+		var dns []string
+		if !data.DNSServers.IsNull() && !data.DNSServers.IsUnknown() {
+			resp.Diagnostics.Append(data.DNSServers.ElementsAs(ctx, &dns, false)...)
+			if resp.Diagnostics.HasError() {
+				return
+			}
+		}
+		gateway := ""
+		if isKnownString(data.IPv4Gateway) {
+			gateway = data.IPv4Gateway.ValueString()
+		}
+		rendered, err := netplanStaticConfig(iface, data.IPv4Address.ValueString(), gateway, dns)
+		if err != nil {
+			resp.Diagnostics.AddError("Invalid static network settings", err.Error())
+			return
+		}
+		networkConfig = types.StringValue(rendered)
+	}
+
 	rid := uint(data.RID.ValueInt64())
 	createReq := &client.VMFromTemplateRequest{
 		Mode:                     "single",
@@ -141,8 +196,8 @@ func (r *VMFromTemplateResource) Create(ctx context.Context, req resource.Create
 		return
 	}
 
-	if isKnownString(data.CloudInitNetworkConfig) {
-		if err := updateVMCloudInit(r.client, rid, types.StringNull(), types.StringNull(), data.CloudInitNetworkConfig); err != nil {
+	if isKnownString(networkConfig) {
+		if err := updateVMCloudInit(r.client, rid, types.StringNull(), types.StringNull(), networkConfig); err != nil {
 			resp.Diagnostics.AddError("Error writing cloud-init network config to cloned VM", err.Error())
 			return
 		}

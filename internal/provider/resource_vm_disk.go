@@ -42,6 +42,7 @@ type VMDiskResourceModel struct {
 	Emulation              types.String `tfsdk:"emulation"`
 	BootOrder              types.Int64  `tfsdk:"boot_order"`
 	DeleteBackingOnDestroy types.Bool   `tfsdk:"delete_backing_on_destroy"`
+	SourceDownloadUUID     types.String `tfsdk:"source_download_uuid"`
 }
 
 func (r *VMDiskResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -52,6 +53,11 @@ func (r *VMDiskResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Manages a new raw-file or ZVOL disk attached to a Sylve VM. The VM must be shut off for disk topology changes. Disk size can be increased but not shrunk.",
 		Attributes: map[string]schema.Attribute{
+			"source_download_uuid": schema.StringAttribute{
+				MarkdownDescription: "Optional Sylve utility download UUID (for example a cloud image converted to raw). When set, the disk is created as a writable copy of that image instead of an empty disk. Changing it recreates the attachment.",
+				Optional:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
 			"id": schema.Int64Attribute{
 				MarkdownDescription: "Sylve storage attachment ID.",
 				Computed:            true,
@@ -144,6 +150,35 @@ func (r *VMDiskResource) Create(ctx context.Context, req resource.CreateRequest,
 
 	var pool = data.Pool.ValueString()
 	size := data.Size.ValueInt64()
+	if !data.SourceDownloadUUID.IsNull() && !data.SourceDownloadUUID.IsUnknown() && data.SourceDownloadUUID.ValueString() != "" {
+		imageRequest := &client.VMStorageFromImageRequest{
+			DownloadUUID: data.SourceDownloadUUID.ValueString(),
+			Name:         data.Name.ValueString(),
+			Pool:         pool,
+			StorageType:  data.StorageType.ValueString(),
+			Size:         &size,
+			Emulation:    data.Emulation.ValueString(),
+		}
+		if !data.BootOrder.IsNull() && !data.BootOrder.IsUnknown() {
+			bootOrder := int(data.BootOrder.ValueInt64())
+			imageRequest.BootOrder = &bootOrder
+		}
+
+		storage, err := r.client.CreateVMStorageFromImage(uint(data.VMRID.ValueInt64()), imageRequest)
+		if err != nil {
+			resp.Diagnostics.AddError("Error creating VM disk from image", err.Error())
+			return
+		}
+		if storage.ID < 1 {
+			resp.Diagnostics.AddError("Invalid VM disk response", "Sylve returned an invalid storage attachment ID.")
+			return
+		}
+
+		r.setDiskState(&data, storage)
+		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+		return
+	}
+
 	attachRequest := &client.VMStorageAttachRequest{
 		AttachType:  "new",
 		Name:        data.Name.ValueString(),
