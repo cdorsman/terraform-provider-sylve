@@ -31,10 +31,13 @@ type VMTemplateResource struct {
 }
 
 type VMTemplateResourceModel struct {
-	ID           types.Int64  `tfsdk:"id"`
-	Name         types.String `tfsdk:"name"`
-	SourceVMRID  types.Int64  `tfsdk:"source_vm_rid"`
-	SourceVMName types.String `tfsdk:"source_vm_name"`
+	ID                     types.Int64  `tfsdk:"id"`
+	Name                   types.String `tfsdk:"name"`
+	SourceVMRID            types.Int64  `tfsdk:"source_vm_rid"`
+	SourceVMName           types.String `tfsdk:"source_vm_name"`
+	CloudInitUserData      types.String `tfsdk:"cloud_init_user_data"`
+	CloudInitMetaData      types.String `tfsdk:"cloud_init_meta_data"`
+	CloudInitNetworkConfig types.String `tfsdk:"cloud_init_network_config"`
 }
 
 func (r *VMTemplateResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -63,6 +66,22 @@ func (r *VMTemplateResource) Schema(_ context.Context, _ resource.SchemaRequest,
 			"source_vm_name": schema.StringAttribute{
 				MarkdownDescription: "Name of the source VM recorded by Sylve.",
 				Computed:            true,
+			},
+			"cloud_init_user_data": schema.StringAttribute{
+				MarkdownDescription: "Cloud-init user data written to the source VM before capture, so every VM cloned from this template inherits it. Set together with `cloud_init_meta_data`. Changing it recreates the template and writes the source VM's cloud-init settings.",
+				Optional:            true,
+				Sensitive:           true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"cloud_init_meta_data": schema.StringAttribute{
+				MarkdownDescription: "Cloud-init metadata written to the source VM before capture. Set together with `cloud_init_user_data`. Changing it recreates the template.",
+				Optional:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"cloud_init_network_config": schema.StringAttribute{
+				MarkdownDescription: "Cloud-init network config written to the source VM before capture. Clones inherit it unless `sylve_vm_from_template` sets its own. Changing it recreates the template.",
+				Optional:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 		},
 	}
@@ -119,6 +138,13 @@ func (r *VMTemplateResource) Create(ctx context.Context, req resource.CreateRequ
 		r.setTemplateState(&data, existing)
 		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 		return
+	}
+
+	if isKnownString(data.CloudInitUserData) || isKnownString(data.CloudInitMetaData) || isKnownString(data.CloudInitNetworkConfig) {
+		if err := updateVMCloudInit(r.client, sourceRID, data.CloudInitUserData, data.CloudInitMetaData, data.CloudInitNetworkConfig); err != nil {
+			resp.Diagnostics.AddError("Error writing cloud-init to source VM", err.Error())
+			return
+		}
 	}
 
 	task, err := r.client.CaptureVMTemplate(sourceRID, &client.VMTemplateCaptureRequest{Name: data.Name.ValueString()})

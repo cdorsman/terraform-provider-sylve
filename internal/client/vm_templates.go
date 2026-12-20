@@ -36,6 +36,9 @@ type VMFromTemplateRequest struct {
 	Mode string `json:"mode"`
 	RID  uint   `json:"rid"`
 	Name string `json:"name,omitempty"`
+
+	RewriteCloudInitIdentity bool   `json:"rewriteCloudInitIdentity"`
+	CloudInitPrefix          string `json:"cloudInitPrefix"`
 }
 
 type VMFromTemplateResponse struct {

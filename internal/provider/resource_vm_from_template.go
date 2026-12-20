@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -30,9 +31,12 @@ type VMFromTemplateResource struct {
 }
 
 type VMFromTemplateResourceModel struct {
-	RID        types.Int64  `tfsdk:"rid"`
-	TemplateID types.Int64  `tfsdk:"template_id"`
-	Name       types.String `tfsdk:"name"`
+	RID                      types.Int64  `tfsdk:"rid"`
+	TemplateID               types.Int64  `tfsdk:"template_id"`
+	Name                     types.String `tfsdk:"name"`
+	RewriteCloudInitIdentity types.Bool   `tfsdk:"rewrite_cloud_init_identity"`
+	CloudInitPrefix          types.String `tfsdk:"cloud_init_prefix"`
+	CloudInitNetworkConfig   types.String `tfsdk:"cloud_init_network_config"`
 }
 
 func (r *VMFromTemplateResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -58,6 +62,21 @@ func (r *VMFromTemplateResource) Schema(_ context.Context, _ resource.SchemaRequ
 				Optional:            true,
 				Computed:            true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplace()},
+			},
+			"rewrite_cloud_init_identity": schema.BoolAttribute{
+				MarkdownDescription: "When true, Sylve rewrites the clone's cloud-init hostname and instance-id from `cloud_init_prefix` (or the VM name) and the RID. Changing it recreates the VM.",
+				Optional:            true,
+				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.RequiresReplace()},
+			},
+			"cloud_init_prefix": schema.StringAttribute{
+				MarkdownDescription: "Prefix for the rewritten cloud-init hostname, used with `rewrite_cloud_init_identity`. Changing it recreates the VM.",
+				Optional:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"cloud_init_network_config": schema.StringAttribute{
+				MarkdownDescription: "Cloud-init network config for this VM only, replacing the template's. Use a different static IP per clone, or DHCP. Changing it recreates the VM.",
+				Optional:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 		},
 	}
@@ -97,7 +116,12 @@ func (r *VMFromTemplateResource) Create(ctx context.Context, req resource.Create
 	}
 
 	rid := uint(data.RID.ValueInt64())
-	createReq := &client.VMFromTemplateRequest{Mode: "single", RID: rid}
+	createReq := &client.VMFromTemplateRequest{
+		Mode:                     "single",
+		RID:                      rid,
+		RewriteCloudInitIdentity: data.RewriteCloudInitIdentity.ValueBool(),
+		CloudInitPrefix:          data.CloudInitPrefix.ValueString(),
+	}
 	if !data.Name.IsNull() && !data.Name.IsUnknown() {
 		createReq.Name = data.Name.ValueString()
 	}
@@ -115,6 +139,13 @@ func (r *VMFromTemplateResource) Create(ctx context.Context, req resource.Create
 	if err := r.waitForClone(ctx, task.TaskID); err != nil {
 		resp.Diagnostics.AddError("Error waiting for VM clone", err.Error())
 		return
+	}
+
+	if isKnownString(data.CloudInitNetworkConfig) {
+		if err := updateVMCloudInit(r.client, rid, types.StringNull(), types.StringNull(), data.CloudInitNetworkConfig); err != nil {
+			resp.Diagnostics.AddError("Error writing cloud-init network config to cloned VM", err.Error())
+			return
+		}
 	}
 
 	vm, err := r.client.GetVM(rid)

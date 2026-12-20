@@ -46,6 +46,10 @@ type VM struct {
 	State         int64       `json:"state"`
 	Networks      []VMNetwork `json:"networks"`
 	Storages      []VMStorage `json:"storages"`
+
+	CloudInitData          string `json:"cloudInitData"`
+	CloudInitMetaData      string `json:"cloudInitMetaData"`
+	CloudInitNetworkConfig string `json:"cloudInitNetworkConfig"`
 }
 
 type VMNetwork struct {
@@ -295,6 +299,17 @@ func (c *Client) UpdateVMCPU(rid uint, sockets, cores, threads int64) error {
 // UpdateVMRAM requires the VM to be shut off.
 func (c *Client) UpdateVMRAM(rid uint, ram int64) error {
 	_, err := c.doRequest("PUT", fmt.Sprintf("/vm/%d/hardware/ram", rid), map[string]int64{"ram": ram})
+	return err
+}
+
+// UpdateVMCloudInit replaces the cloud-init user data, metadata and network config.
+// Sylve requires the VM to be shut off and rejects data without metadata.
+func (c *Client) UpdateVMCloudInit(rid uint, data, metadata, networkConfig string) error {
+	_, err := c.doRequest("PUT", fmt.Sprintf("/vm/%d/options/cloud-init", rid), map[string]string{
+		"data":          data,
+		"metadata":      metadata,
+		"networkConfig": networkConfig,
+	})
 	return err
 }
 

@@ -111,3 +111,32 @@ func TestCreateVMFromTemplateSendsSingleMode(t *testing.T) {
 		t.Fatalf("CreateVMFromTemplate() task ID = %d, want 57", task.TaskID)
 	}
 }
+
+func TestUpdateVMCloudInitSendsAllFields(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+
+		if r.Method != http.MethodPut || r.URL.Path != "/api/vm/201/options/cloud-init" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+
+		var request map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Errorf("decode cloud-init request: %v", err)
+		}
+		if request["data"] != "#cloud-config" || request["metadata"] != "instance-id: x" || request["networkConfig"] != "" {
+			t.Errorf("cloud-init request = %+v", request)
+		}
+
+		fmt.Fprintln(w, `{"status":"success","data":null}`)
+	}))
+	defer server.Close()
+
+	c := NewClient(server.URL, "test-token")
+
+	if err := c.UpdateVMCloudInit(201, "#cloud-config", "instance-id: x", ""); err != nil {
+		t.Fatalf("UpdateVMCloudInit() error = %v", err)
+	}
+}

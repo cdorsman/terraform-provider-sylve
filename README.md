@@ -125,6 +125,18 @@ resource "sylve_vm_template" "web_base" {
 }
 ```
 
+Optional `cloud_init_user_data`, `cloud_init_meta_data` and
+`cloud_init_network_config` are written to the source VM before capture, so the
+template and its clones inherit them. Changing them replaces the template. The
+guest needs cloud-init installed for these to take effect.
+
+`sylve_vm_from_template` accepts `rewrite_cloud_init_identity` (sets a unique
+`local-hostname` and `instance-id` per clone, using `cloud_init_prefix` or the VM
+name), and `cloud_init_network_config` to give each clone its own network
+configuration. The network config is written to the clone after it is created,
+so the VM must be shut off for that step. Clones with different addresses need
+their own `cloud_init_network_config`.
+
 Sylve also supports downloading files from a URL onto the node through its
 Utilities API. The resource tracks the queued download and its status; it does
 not download VM-template datasets to the Terraform machine.
