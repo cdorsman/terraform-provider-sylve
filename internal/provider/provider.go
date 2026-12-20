@@ -194,6 +194,7 @@ func (p *sylveProvider) Resources(_ context.Context) []func() resource.Resource 
 		NewVMNetworkInterfaceResource,
 		NewVMDiskResource,
 		NewVMTemplateResource,
+		NewVMFromTemplateResource,
 		NewUtilityDownloadResource,
 		NewVMSnapshotResource,
 		NewVMSnapshotRestoreResource,

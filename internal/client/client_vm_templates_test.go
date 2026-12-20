@@ -75,3 +75,39 @@ func TestVMTemplateOperations(t *testing.T) {
 		t.Fatalf("DeleteVMTemplate() error = %v", err)
 	}
 }
+
+func TestCreateVMFromTemplateSendsSingleMode(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+
+		if r.Method != http.MethodPost || r.URL.Path != "/api/vm/templates/12/vms" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+
+		var request map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Errorf("decode clone request: %v", err)
+		}
+		if request["mode"] != "single" || request["rid"] != float64(201) {
+			t.Errorf("clone request = %+v, want mode single and rid 201", request)
+		}
+		if _, ok := request["name"]; ok {
+			t.Errorf("clone request sent name although none was set: %+v", request)
+		}
+
+		fmt.Fprintln(w, `{"status":"success","data":{"taskId":57,"templateId":12,"action":"create","outcome":"queued"}}`)
+	}))
+	defer server.Close()
+
+	c := NewClient(server.URL, "test-token")
+
+	task, err := c.CreateVMFromTemplate(12, &VMFromTemplateRequest{Mode: "single", RID: 201})
+	if err != nil {
+		t.Fatalf("CreateVMFromTemplate() error = %v", err)
+	}
+	if task.TaskID != 57 {
+		t.Fatalf("CreateVMFromTemplate() task ID = %d, want 57", task.TaskID)
+	}
+}

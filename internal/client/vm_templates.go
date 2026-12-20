@@ -30,6 +30,21 @@ type VMTemplateCaptureResponse struct {
 	Outcome   string `json:"outcome"`
 }
 
+// VMFromTemplateRequest creates VMs from a template. Mode is "single" (one RID) or
+// "multiple" (StartRID, Count, NamePrefix); Sylve defaults an empty Mode to "single".
+type VMFromTemplateRequest struct {
+	Mode string `json:"mode"`
+	RID  uint   `json:"rid"`
+	Name string `json:"name,omitempty"`
+}
+
+type VMFromTemplateResponse struct {
+	TaskID     uint   `json:"taskId"`
+	TemplateID uint   `json:"templateId"`
+	Action     string `json:"action"`
+	Outcome    string `json:"outcome"`
+}
+
 type LifecycleTask struct {
 	ID      uint   `json:"id"`
 	Status  string `json:"status"`
@@ -102,6 +117,20 @@ func (c *Client) GetLifecycleTask(id uint) (*LifecycleTask, error) {
 	}
 
 	return nil, fmt.Errorf("lifecycle task %d not found in the 200 most recent tasks", id)
+}
+
+func (c *Client) CreateVMFromTemplate(templateID uint, req *VMFromTemplateRequest) (*VMFromTemplateResponse, error) {
+	body, err := c.doRequest("POST", fmt.Sprintf("/vm/templates/%d/vms", templateID), req)
+	if err != nil {
+		return nil, err
+	}
+
+	var task VMFromTemplateResponse
+	if err := json.Unmarshal(body, &task); err != nil {
+		return nil, fmt.Errorf("error unmarshaling VM from template response: %w", err)
+	}
+
+	return &task, nil
 }
 
 func (c *Client) DeleteVMTemplate(id uint) error {
