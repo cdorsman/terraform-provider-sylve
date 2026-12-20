@@ -191,6 +191,10 @@ func (p *sylveProvider) DataSources(_ context.Context) []func() datasource.DataS
 func (p *sylveProvider) Resources(_ context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		NewVMResource,
+		NewVMNetworkInterfaceResource,
+		NewVMDiskResource,
+		NewVMTemplateResource,
+		NewUtilityDownloadResource,
 		NewVMSnapshotResource,
 		NewVMSnapshotRestoreResource,
 		NewJailResource,

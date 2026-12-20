@@ -41,12 +41,16 @@ type VMResourceModel struct {
 	CPUThreads           types.Int64  `tfsdk:"cpu_threads"`
 	RAM                  types.Int64  `tfsdk:"ram"`
 	TimeOffset           types.String `tfsdk:"time_offset"`
+	ISO                  types.String `tfsdk:"iso"`
 	StoragePool          types.String `tfsdk:"storage_pool"`
 	StorageSize          types.Int64  `tfsdk:"storage_size"`
 	StorageType          types.String `tfsdk:"storage_type"`
 	StorageEmulationType types.String `tfsdk:"storage_emulation_type"`
+	SwitchEmulationType  types.String `tfsdk:"switch_emulation_type"`
+	SwitchName           types.String `tfsdk:"switch_name"`
 	VNCEnabled           types.Bool   `tfsdk:"vnc_enabled"`
 	VNCPort              types.Int64  `tfsdk:"vnc_port"`
+	VNCResolution        types.String `tfsdk:"vnc_resolution"`
 	StartOnCreate        types.Bool   `tfsdk:"start_on_create"`
 }
 
@@ -98,6 +102,13 @@ func (r *VMResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *r
 				Default:             stringdefault.StaticString("utc"),
 				PlanModifiers:       replaceStr,
 			},
+			"iso": schema.StringAttribute{
+				MarkdownDescription: "UUID of an existing completed Utilities download to attach as installation media. Use the download's `uuid`, not its filename. Changing it recreates the VM.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+				PlanModifiers:       replaceStr,
+			},
 			"storage_pool": schema.StringAttribute{
 				MarkdownDescription: "ZFS pool (as registered in Sylve) that holds the VM's disk. Required when `storage_type` is `raw` or `zvol`. Changing it recreates the VM.",
 				Optional:            true,
@@ -118,6 +129,18 @@ func (r *VMResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *r
 				Optional:            true,
 				PlanModifiers:       replaceStr,
 			},
+			"switch_name": schema.StringAttribute{
+				MarkdownDescription: "Name of the standard switch to attach the VM to. Changing it recreates the VM.",
+				Optional:            true,
+				PlanModifiers:       replaceStr,
+			},
+			"switch_emulation_type": schema.StringAttribute{
+				MarkdownDescription: "Network adapter emulation type to configure when creating the VM: `virtio` or `e1000`. Defaults to `virtio`. Changing it recreates the VM.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString("virtio"),
+				PlanModifiers:       replaceStr,
+			},
 			"vnc_enabled": schema.BoolAttribute{
 				MarkdownDescription: "Whether to expose a VNC console. Defaults to `false`. Changing it recreates the VM.",
 				Optional:            true,
@@ -129,6 +152,13 @@ func (r *VMResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *r
 				MarkdownDescription: "VNC port (1-65535). Required when `vnc_enabled` is `true`. Changing it recreates the VM.",
 				Optional:            true,
 				PlanModifiers:       []planmodifier.Int64{int64planmodifier.RequiresReplace()},
+			},
+			"vnc_resolution": schema.StringAttribute{
+				MarkdownDescription: "VNC display resolution, such as `640x480`. Sylve requires a resolution when VNC is enabled. Defaults to `640x480`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString("640x480"),
+				PlanModifiers:       replaceStr,
 			},
 			"start_on_create": schema.BoolAttribute{
 				MarkdownDescription: "Whether to start the VM after it is created. Defaults to `false`.",
@@ -175,12 +205,16 @@ func (r *VMResource) Create(ctx context.Context, req resource.CreateRequest, res
 		CPUThreads:           data.CPUThreads.ValueInt64(),
 		RAM:                  data.RAM.ValueInt64(),
 		TimeOffset:           data.TimeOffset.ValueString(),
+		ISO:                  data.ISO.ValueString(),
 		StoragePool:          data.StoragePool.ValueString(),
 		StorageSize:          data.StorageSize.ValueInt64(),
 		StorageType:          data.StorageType.ValueString(),
 		StorageEmulationType: data.StorageEmulationType.ValueString(),
+		SwitchEmulationType:  data.SwitchEmulationType.ValueString(),
+		SwitchName:           data.SwitchName.ValueString(),
 		VNCEnabled:           data.VNCEnabled.ValueBool(),
 		VNCPort:              data.VNCPort.ValueInt64(),
+		VNCResolution:        data.VNCResolution.ValueString(),
 	}
 
 	if err := r.client.CreateVM(createReq); err != nil {
@@ -225,6 +259,16 @@ func (r *VMResource) Read(ctx context.Context, req resource.ReadRequest, resp *r
 	data.CPUThreads = types.Int64Value(vm.CPUThreads)
 	data.RAM = types.Int64Value(vm.RAM)
 	data.TimeOffset = types.StringValue(vm.TimeOffset)
+	if vm.VNCResolution != "" {
+		data.VNCResolution = types.StringValue(vm.VNCResolution)
+	}
+	data.ISO = types.StringValue("")
+	for _, storage := range vm.Storages {
+		if storage.Type == "image" && storage.Emulation == "ahci-cd" && storage.DownloadUUID != "" {
+			data.ISO = types.StringValue(storage.DownloadUUID)
+			break
+		}
+	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
