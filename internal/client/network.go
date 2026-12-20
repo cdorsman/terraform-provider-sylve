@@ -87,12 +87,23 @@ type StandardSwitch struct {
 	Name                string `json:"name"`
 	MTU                 int64  `json:"mtu"`
 	Private             bool   `json:"private"`
+	VLAN                int64  `json:"vlan"`
+	VLANFiltering       bool   `json:"vlanFiltering"`
+	DefaultAccessVLAN   *int64 `json:"defaultAccessVlan"`
+	HostVLAN            *int64 `json:"hostVlan"`
 	BridgeMacMode       string `json:"bridgeMacMode"`
 	BridgeMacObjectID   *int64 `json:"bridgeMacObjectId"`
 	BridgeMacSourcePort string `json:"bridgeMacSourcePort"`
 	Ports               []struct {
-		Name string `json:"name"`
+		Name       string                       `json:"name"`
+		VLANPolicy StandardSwitchPortVLANPolicy `json:"vlanPolicy"`
 	} `json:"ports"`
+}
+
+type StandardSwitchPortVLANPolicy struct {
+	Mode         string  `json:"mode"`
+	UntaggedVLAN *int64  `json:"untaggedVlan,omitempty"`
+	TaggedVLANs  []int64 `json:"taggedVlans"`
 }
 
 type StandardSwitchBridgeMac struct {
@@ -102,11 +113,22 @@ type StandardSwitchBridgeMac struct {
 }
 
 type StandardSwitchRequest struct {
-	Name      string                  `json:"name"`
-	Private   bool                    `json:"private"`
-	MTU       int64                   `json:"mtu,omitempty"`
-	Ports     []string                `json:"ports,omitempty"`
-	BridgeMac StandardSwitchBridgeMac `json:"bridgeMac"`
+	Name               string                                  `json:"name"`
+	Private            bool                                    `json:"private"`
+	MTU                int64                                   `json:"mtu,omitempty"`
+	Ports              []string                                `json:"ports,omitempty"`
+	BridgeMac          StandardSwitchBridgeMac                 `json:"bridgeMac"`
+	VLAN               int64                                   `json:"vlan,omitempty"`
+	VLANFiltering      bool                                    `json:"vlanFiltering"`
+	DefaultAccessVLAN  *int64                                  `json:"defaultAccessVlan,omitempty"`
+	HostVLAN           *int64                                  `json:"hostVlan,omitempty"`
+	PortPolicies       map[string]StandardSwitchPortVLANPolicy `json:"portPolicies,omitempty"`
+	ConfirmRCConflicts bool                                    `json:"confirmRCConflicts,omitempty"`
+	Network4Manual     string                                  `json:"network4Manual,omitempty"`
+	Gateway4Manual     string                                  `json:"gateway4Manual,omitempty"`
+	DefaultRoute       bool                                    `json:"defaultRoute"`
+	// ConfirmHostLayer3Removal must be true when Sylve removes host IP configuration from a physical interface.
+	ConfirmHostLayer3Removal bool `json:"confirmHostLayer3Removal,omitempty"`
 }
 
 func (c *Client) CreateStandardSwitch(req *StandardSwitchRequest) (int64, error) {
@@ -144,6 +166,11 @@ func (c *Client) GetStandardSwitch(id int64) (*StandardSwitch, error) {
 	}
 
 	return nil, nil
+}
+
+func (c *Client) UpdateStandardSwitch(id int64, req *StandardSwitchRequest) error {
+	_, err := c.doRequest("PUT", fmt.Sprintf("/network/switch/standard/%d", id), req)
+	return err
 }
 
 func (c *Client) DeleteStandardSwitch(id int64) error {

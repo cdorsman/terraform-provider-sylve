@@ -34,15 +34,58 @@ func NewClient(baseURL, token string) *Client {
 
 // VM Types
 type VM struct {
-	RID         uint   `json:"rid"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	RAM         int64  `json:"ram"`
-	CPUSockets  int64  `json:"cpuSockets"`
-	CPUCores    int64  `json:"cpuCores"`
-	CPUThreads  int64  `json:"cpuThreads"`
-	TimeOffset  string `json:"timeOffset"`
-	State       int64  `json:"state"`
+	RID           uint        `json:"rid"`
+	Name          string      `json:"name"`
+	Description   string      `json:"description"`
+	RAM           int64       `json:"ram"`
+	CPUSockets    int64       `json:"cpuSockets"`
+	CPUCores      int64       `json:"cpuCores"`
+	CPUThreads    int64       `json:"cpuThreads"`
+	TimeOffset    string      `json:"timeOffset"`
+	VNCResolution string      `json:"vncResolution"`
+	State         int64       `json:"state"`
+	Networks      []VMNetwork `json:"networks"`
+	Storages      []VMStorage `json:"storages"`
+}
+
+type VMNetwork struct {
+	ID             int64               `json:"id"`
+	Emulation      string              `json:"emulation"`
+	Enabled        bool                `json:"enable"`
+	MacID          *int64              `json:"macId"`
+	SwitchName     string              `json:"switchName"`
+	StandardSwitch *StandardSwitch     `json:"standardSwitch"`
+	Attachment     VMNetworkAttachment `json:"attachment"`
+}
+
+type VMNetworkAttachment struct {
+	SwitchName string `json:"switchName"`
+}
+
+func (n VMNetwork) EffectiveSwitchName() string {
+	if n.Attachment.SwitchName != "" {
+		return n.Attachment.SwitchName
+	}
+	if n.SwitchName != "" {
+		return n.SwitchName
+	}
+	if n.StandardSwitch != nil {
+		return n.StandardSwitch.Name
+	}
+	return ""
+}
+
+type VMNetworkCreateRequest struct {
+	Emulation  string `json:"emulation"`
+	SwitchName string `json:"switchName"`
+	MacID      int64  `json:"macId,omitempty"`
+}
+
+type VMNetworkUpdateRequest struct {
+	Emulation  string `json:"emulation,omitempty"`
+	SwitchName string `json:"switchName,omitempty"`
+	Enabled    *bool  `json:"enable,omitempty"`
+	MacID      *int64 `json:"macId,omitempty"`
 }
 
 type VMCreateRequest struct {
@@ -54,12 +97,16 @@ type VMCreateRequest struct {
 	CPUThreads           int64  `json:"cpuThreads"`
 	RAM                  int64  `json:"ram"`
 	TimeOffset           string `json:"timeOffset"`
+	ISO                  string `json:"iso,omitempty"`
 	StoragePool          string `json:"storagePool,omitempty"`
 	StorageSize          int64  `json:"storageSize,omitempty"`
 	StorageType          string `json:"storageType,omitempty"`
 	StorageEmulationType string `json:"storageEmulationType,omitempty"`
+	SwitchEmulationType  string `json:"switchEmulationType,omitempty"`
+	SwitchName           string `json:"switchName,omitempty"`
 	VNCEnabled           bool   `json:"vncEnabled"`
 	VNCPort              int64  `json:"vncPort,omitempty"`
+	VNCResolution        string `json:"vncResolution,omitempty"`
 }
 
 type VMSnapshot struct {
@@ -185,7 +232,11 @@ func (c *Client) doRequest(method, endpoint string, body interface{}) ([]byte, e
 		if err := json.Unmarshal(respBody, &apiResp); err != nil {
 			return nil, fmt.Errorf("error %d from API: %s", resp.StatusCode, string(respBody))
 		}
-		return nil, fmt.Errorf("API error (%d): %s", resp.StatusCode, apiResp.Message)
+		message := apiResp.Message
+		if apiResp.Error != "" && apiResp.Error != apiResp.Message {
+			message = fmt.Sprintf("%s (%s)", message, apiResp.Error)
+		}
+		return nil, fmt.Errorf("API error (%d): %s", resp.StatusCode, message)
 	}
 
 	var apiResp APIResponse
@@ -244,6 +295,39 @@ func (c *Client) UpdateVMCPU(rid uint, sockets, cores, threads int64) error {
 // UpdateVMRAM requires the VM to be shut off.
 func (c *Client) UpdateVMRAM(rid uint, ram int64) error {
 	_, err := c.doRequest("PUT", fmt.Sprintf("/vm/%d/hardware/ram", rid), map[string]int64{"ram": ram})
+	return err
+}
+
+func (c *Client) AttachVMNetwork(rid uint, network *VMNetworkCreateRequest) (*VMNetwork, error) {
+	body, err := c.doRequest("POST", fmt.Sprintf("/vm/%d/networks", rid), network)
+	if err != nil {
+		return nil, err
+	}
+
+	var attached VMNetwork
+	if err := json.Unmarshal(body, &attached); err != nil {
+		return nil, fmt.Errorf("error unmarshaling VM network response: %w", err)
+	}
+
+	return &attached, nil
+}
+
+func (c *Client) UpdateVMNetwork(rid uint, networkID int64, updates *VMNetworkUpdateRequest) (*VMNetwork, error) {
+	body, err := c.doRequest("PATCH", fmt.Sprintf("/vm/%d/networks/%d", rid, networkID), updates)
+	if err != nil {
+		return nil, err
+	}
+
+	var updated VMNetwork
+	if err := json.Unmarshal(body, &updated); err != nil {
+		return nil, fmt.Errorf("error unmarshaling VM network response: %w", err)
+	}
+
+	return &updated, nil
+}
+
+func (c *Client) DetachVMNetwork(rid uint, networkID int64) error {
+	_, err := c.doRequest("DELETE", fmt.Sprintf("/vm/%d/networks/%d", rid, networkID), nil)
 	return err
 }
 
