@@ -5,6 +5,9 @@ Manage a [Sylve](https://sylve.io) node (Bhyve VMs, jails, ZFS and networking on
 | Resource | Manages |
 |----------|---------|
 | `sylve_vm` | Virtual machines |
+| `sylve_vm_disk` | Additional raw-file or ZVOL disks attached to VMs |
+| `sylve_vm_template` | Capturing a VM as a reusable template |
+| `sylve_utility_download` | Downloads managed by Sylve's Utilities API |
 | `sylve_vm_snapshot` | VM snapshots |
 | `sylve_vm_snapshot_restore` | Restoring VM snapshots |
 | `sylve_jail` | Jails |
@@ -65,7 +68,28 @@ resource "sylve_vm" "web" {
   storage_type = "zvol"
   storage_size = 10737418240 # bytes
 }
+
+resource "sylve_vm_network_interface" "web" {
+  vm_rid      = sylve_vm.web.rid
+  switch_name = "private-switch"
+  emulation   = "virtio"
+}
+
+resource "sylve_vm_disk" "data" {
+  vm_rid                  = sylve_vm.web.rid
+  name                    = "web-data"
+  pool                    = "zroot"
+  storage_type            = "zvol"
+  size                    = 10737418240 # 10 GiB
+  emulation               = "virtio-blk"
+  delete_backing_on_destroy = true
+
+  depends_on = [sylve_vm_network_interface.web]
+}
 ```
+
+`sylve_vm_network_interface` manages VM interfaces independently. The VM must be shut off to attach, update, or detach an interface. Existing interfaces can be imported with `terraform import sylve_vm_network_interface.web <vm_rid>/<network_id>`.
+`sylve_vm_disk` adds another raw-file or ZVOL disk. The VM must be shut off for disk topology changes; size increases are supported but shrinking is not. By default, destroying the resource detaches the disk and preserves its data. Set `delete_backing_on_destroy = true` to also delete the managed disk.
 
 Create and remove a VM snapshot with Terraform:
 
@@ -89,6 +113,31 @@ resource "sylve_vm_snapshot_restore" "before_upgrade" {
 }
 ```
 
+Capture a stopped VM as a reusable template. Terraform waits up to one hour for
+Sylve's asynchronous capture task. If a template with the same name already
+exists, it is reused only when it has the same source VM RID; a different source
+is an error.
+
+```hcl
+resource "sylve_vm_template" "web_base" {
+  source_vm_rid = sylve_vm.web.rid
+  name          = "web-base"
+}
+```
+
+Sylve also supports downloading files from a URL onto the node through its
+Utilities API. The resource tracks the queued download and its status; it does
+not download VM-template datasets to the Terraform machine.
+
+```hcl
+resource "sylve_utility_download" "vm_image" {
+  url          = var.vm_image_url
+  filename     = "vm-image.raw"
+  download_type = "uncategorized"
+  storage_pool = "zroot"
+}
+```
+
 ```bash
 export TF_VAR_sylve_password=...
 terraform apply
@@ -96,12 +145,27 @@ terraform apply
 
 Authentication: use `username` and `password` (the provider logs in itself), or pass an existing `token`. Each can also come from `SYLVE_HOST`, `SYLVE_USERNAME`, `SYLVE_PASSWORD` or `SYLVE_TOKEN`.
 
+To boot a VM from an ISO already managed by Sylve Utilities, set `iso` on
+`sylve_vm` to the download's UUID, for example
+`iso = sylve_utility_download.debian.uuid`. The VM must be started and the
+installer completed through its console.
+
 ## Good to know
 
 - **Pools:** VMs and jails can only use ZFS pools that Sylve is allowed to use. Register your pool with `sylve_system_settings` (`pools = ["zroot"]`). The resource never resets pools or services on destroy.
-- **Jails** need an existing bootstrap (download one in Sylve first) and a standard switch.
+- **Networking:** attach VMs and jails to a standard switch with `switch_name`. VMs and jails need an existing switch with that name.
+- **VLANs:** standard switches support VLAN filtering, default guest access VLANs, and per-port access/trunk policies. Confirm that the physical uplink carries the VLAN; changing filtering mode requires guest interfaces to be detached. The legacy `vlan` option bridges a tagged physical subinterface and can remove its host IP configuration. Set `confirm_rc_conflicts` only after reviewing Sylve's reported conflicts; `host_vlan` changes host networking.
+- **VNC:** Sylve requires `vnc_resolution` when VNC is enabled; it defaults to `640x480`.
+- **VM disks:** additional `sylve_vm_disk` resources manage raw files or ZVOLs. Destroying a disk detaches it but preserves its backing data by default; set `delete_backing_on_destroy = true` to permanently delete that data.
+- **Jails** need an existing bootstrap (download one in Sylve first).
 - **Switches:** bridging physical `ports` can cut connectivity to the host. Use `private = true` for isolated guest networks.
+- **Switch host address:** `network4_manual` is the host address with prefix, for example `10.10.10.1/24`, not a network address such as `10.10.10.0/24`. The API rejects the network address with `invalid_standard_switch_network4_manual`.
+- **Host default route:** if Sylve owns the default route (`default_route = true`), remove `defaultrouter` from `/etc/rc.conf`. Otherwise Sylve fails with `default route already exists`.
+- **Ports vs. bridge membership:** a physical interface listed in `ports` must not be added to the bridge by hand. Changing it outside Sylve makes Sylve's update fail (`Interface is not a bridge member`).
+- **Guest internet via NAT:** a switch without `ports` has no physical uplink, so guests reach the outside only through the host. For internet access, the host needs `gateway_enable="YES"` and `pf_enable="YES"` in `/etc/rc.conf`, and this rule in `/etc/pf.conf`: `nat on <uplink> inet from <guest subnet> to any -> (<uplink>)`. Guests must use the switch's address as their gateway. Run `sysctl net.inet.ip.forwarding` to confirm forwarding is on.
 - **Destroy** deletes the guest's disks, so `terraform destroy` on a VM or jail removes its data.
+- **VM templates:** the source VM must be shut off and have cloneable storage; Sylve also needs enough free pool space. Destroying `sylve_vm_template` deletes its template and backing datasets.
+- **Utility downloads:** an existing download for the same URL is reused only when its options match. Destroying the resource asks Sylve to delete the downloaded file; Sylve refuses when the file is in use or unsafe to remove.
 - **TLS certificates are not verified**, so self-signed certificates work.
 - **Lifecycle:** set `start_on_create = true` on `sylve_vm` or `sylve_jail` to start the guest after creation. Stopping guests and other lifecycle actions are not currently managed.
 - **Snapshots:** restoring a snapshot destroys newer snapshots according to Sylve's rollback semantics. The restore action is therefore exposed separately from `sylve_vm_snapshot`.
