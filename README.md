@@ -13,6 +13,9 @@ Manage a [Sylve](https://sylve.io) node (Bhyve VMs, jails, ZFS and networking on
 | `sylve_jail` | Jails |
 | `sylve_network_switch` | Standard switches |
 | `sylve_network_object` | Network objects (MAC, host, network, port, ...) |
+| `sylve_dhcp_config` | DHCP service: which switches are served by DHCP (singleton) |
+| `sylve_dhcp_range` | DHCP address ranges per switch |
+| `sylve_dhcp_static_lease` | Static DHCP leases (fixed IP per MAC or DUID) |
 | `sylve_firewall_nat` | Firewall NAT rules |
 | `sylve_system_settings` | Usable ZFS pools and enabled services |
 | `sylve_zfs_dataset` | ZFS filesystems |
@@ -89,7 +92,7 @@ resource "sylve_vm_disk" "data" {
 ```
 
 `sylve_vm_network_interface` manages VM interfaces independently. The VM must be shut off to attach, update, or detach an interface. Existing interfaces can be imported with `terraform import sylve_vm_network_interface.web <vm_rid>/<network_id>`.
-`sylve_vm_disk` adds another raw-file or ZVOL disk. The VM must be shut off for disk topology changes; size increases are supported but shrinking is not. By default, destroying the resource detaches the disk and preserves its data. Set `delete_backing_on_destroy = true` to also delete the managed disk.
+`sylve_vm_disk` adds another raw-file or ZVOL disk. Set `source_download_uuid` to a raw utility download (for example a cloud image) to create the disk as a writable copy of that image. The VM must be shut off for disk topology changes; size increases are supported but shrinking is not. By default, destroying the resource detaches the disk and preserves its data. Set `delete_backing_on_destroy = true` to also delete the managed disk.
 
 Create and remove a VM snapshot with Terraform:
 
@@ -132,10 +135,13 @@ guest needs cloud-init installed for these to take effect.
 
 `sylve_vm_from_template` accepts `rewrite_cloud_init_identity` (sets a unique
 `local-hostname` and `instance-id` per clone, using `cloud_init_prefix` or the VM
-name), and `cloud_init_network_config` to give each clone its own network
-configuration. The network config is written to the clone after it is created,
-so the VM must be shut off for that step. Clones with different addresses need
-their own `cloud_init_network_config`.
+name), and static addressing per clone: `ipv4_address` (CIDR, for example
+`10.10.10.50/24`), `ipv4_gateway`, `dns_servers` and `interface_name` (default
+`enp0s3`). The provider writes a netplan config from these, so the guest gets
+the address without DHCP. For anything else, `cloud_init_network_config` takes
+a raw netplan YAML string; it cannot be combined with `ipv4_address`. The
+network config is written to the clone after it is created, so the VM must be
+shut off for that step.
 
 Sylve also supports downloading files from a URL onto the node through its
 Utilities API. The resource tracks the queued download and its status; it does
@@ -161,6 +167,8 @@ To boot a VM from an ISO already managed by Sylve Utilities, set `iso` on
 `sylve_vm` to the download's UUID, for example
 `iso = sylve_utility_download.debian.uuid`. The VM must be started and the
 installer completed through its console.
+
+DHCP for a switch needs three steps, in this order: `sylve_dhcp_config` lists the switch in `standard_switch_ids` (or `manual_switch_ids`), `sylve_dhcp_range` defines the pool on that switch, and `sylve_dhcp_static_lease` pins an address. `sylve_dhcp_range` fails if its switch is not in the DHCP config yet, so use `depends_on` or the references between resources. `sylve_dhcp_static_lease` requires `dhcp_range_id` and an `ip` in the same family as the range (`ipv4`), plus either `mac` or `duid`. The `sylve_dhcp_config` resource does not remove the DHCP config on destroy; it only manages the lists while it exists.
 
 ## Good to know
 
