@@ -26,8 +26,8 @@ func TestVMTemplateOperations(t *testing.T) {
 				t.Errorf("capture name = %q, want base", request.Name)
 			}
 			fmt.Fprintln(w, `{"status":"success","data":{"taskId":44,"sourceRid":101,"action":"convert","outcome":"queued"}}`)
-		case r.Method == http.MethodGet && r.URL.Path == "/api/tasks/lifecycle/44":
-			fmt.Fprintln(w, `{"status":"success","data":{"id":44,"status":"success","message":"completed","error":""}}`)
+		case r.Method == http.MethodGet && r.URL.Path == "/api/tasks/lifecycle/recent" && r.URL.Query().Get("limit") == "200":
+			fmt.Fprintln(w, `{"status":"success","data":[{"id":43,"status":"success","message":"other","error":""},{"id":44,"status":"success","message":"completed","error":""}]}`)
 		case r.Method == http.MethodDelete && r.URL.Path == "/api/vm/templates/12":
 			fmt.Fprintln(w, `{"status":"success","data":null}`)
 		default:

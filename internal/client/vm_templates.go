@@ -82,18 +82,26 @@ func (c *Client) CaptureVMTemplate(sourceRID uint, req *VMTemplateCaptureRequest
 	return &task, nil
 }
 
+// GetLifecycleTask looks the task up in the recent lifecycle task list. Sylve builds
+// that do not serve GET /tasks/lifecycle/{id} answer it with the web UI HTML page.
 func (c *Client) GetLifecycleTask(id uint) (*LifecycleTask, error) {
-	body, err := c.doRequest("GET", fmt.Sprintf("/tasks/lifecycle/%d", id), nil)
+	body, err := c.doRequest("GET", "/tasks/lifecycle/recent?limit=200", nil)
 	if err != nil {
 		return nil, err
 	}
 
-	var task LifecycleTask
-	if err := json.Unmarshal(body, &task); err != nil {
-		return nil, fmt.Errorf("error unmarshaling lifecycle task: %w", err)
+	var tasks []LifecycleTask
+	if err := json.Unmarshal(body, &tasks); err != nil {
+		return nil, fmt.Errorf("error unmarshaling lifecycle tasks: %w", err)
 	}
 
-	return &task, nil
+	for i := range tasks {
+		if tasks[i].ID == id {
+			return &tasks[i], nil
+		}
+	}
+
+	return nil, fmt.Errorf("lifecycle task %d not found in the 200 most recent tasks", id)
 }
 
 func (c *Client) DeleteVMTemplate(id uint) error {
