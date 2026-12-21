@@ -218,6 +218,26 @@ func (r *JailResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		data.Memory = types.Int64Value(jail.Memory)
 	}
 
+	// Placement is only filled when it is missing from state, which is the import case.
+	// Refreshing it on every read could hide a switch or pool that was changed outside Terraform.
+	if data.Pool.IsNull() {
+		for _, storage := range jail.Storages {
+			if storage.Pool != "" {
+				data.Pool = types.StringValue(storage.Pool)
+				break
+			}
+		}
+	}
+	if len(jail.Networks) > 0 {
+		network := jail.Networks[0]
+		if data.DHCP.IsNull() {
+			data.DHCP = types.BoolValue(network.DHCP)
+		}
+		if data.SwitchName.IsNull() && network.StandardSwitch != nil {
+			data.SwitchName = types.StringValue(network.StandardSwitch.Name)
+		}
+	}
+
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 

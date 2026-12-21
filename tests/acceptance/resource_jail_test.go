@@ -32,11 +32,9 @@ func TestAccJail_basic(t *testing.T) {
 				ImportStateVerify:                    true,
 				ImportStateVerifyIdentifierAttribute: "ctid",
 				ImportStateVerifyIgnore: []string{
+					// Sylve does not return the bootstrap or the start-on-create flag, so import cannot restore them.
 					"bootstrap_name",
-					"dhcp",
-					"pool",
 					"start_on_create",
-					"switch_name",
 				},
 			},
 			{

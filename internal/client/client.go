@@ -133,15 +133,29 @@ type VMSnapshotCreateRequest struct {
 
 // Jail Types
 type Jail struct {
-	CTID           uint   `json:"ctId"`
-	Name           string `json:"name"`
-	Description    string `json:"description"`
-	Hostname       string `json:"hostname"`
-	Cores          int64  `json:"cores"`
-	Memory         int64  `json:"memory"`
-	Type           string `json:"type"`
-	ResourceLimits bool   `json:"resourceLimits"`
-	StartAtBoot    bool   `json:"startAtBoot"`
+	CTID           uint          `json:"ctId"`
+	Name           string        `json:"name"`
+	Description    string        `json:"description"`
+	Hostname       string        `json:"hostname"`
+	Cores          int64         `json:"cores"`
+	Memory         int64         `json:"memory"`
+	Type           string        `json:"type"`
+	ResourceLimits bool          `json:"resourceLimits"`
+	StartAtBoot    bool          `json:"startAtBoot"`
+	Storages       []JailStorage `json:"storages"`
+	Networks       []JailNetwork `json:"networks"`
+}
+
+type JailStorage struct {
+	Pool   string `json:"pool"`
+	IsBase bool   `json:"isBase"`
+}
+
+type JailNetwork struct {
+	DHCP           bool `json:"dhcp"`
+	StandardSwitch *struct {
+		Name string `json:"name"`
+	} `json:"standardSwitch"`
 }
 
 type JailCreateRequest struct {
