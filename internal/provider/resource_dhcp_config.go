@@ -91,14 +91,23 @@ func (r *DHCPConfigResource) Configure(_ context.Context, req resource.Configure
 	r.client = configureClient(req.ProviderData, "Resource", &resp.Diagnostics)
 }
 
+// readConfig fetches the current DHCP config. On failure it adds a diagnostic and returns nil.
+func (r *DHCPConfigResource) readConfig(diags *diag.Diagnostics) *client.DHCPConfig {
+	config, err := r.client.GetDHCPConfig()
+	if err != nil {
+		diags.AddError("Error reading DHCP config", err.Error())
+		return nil
+	}
+	return config
+}
+
 // dhcpConfigRequest builds the full replacement request. Unknown values (not
 // configured and not yet computed) keep the host's current settings.
 func (r *DHCPConfigResource) dhcpConfigRequest(ctx context.Context, data *DHCPConfigResourceModel) (*client.DHCPConfigRequest, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
-	current, err := r.client.GetDHCPConfig()
-	if err != nil {
-		diags.AddError("Error reading DHCP config", err.Error())
+	current := r.readConfig(&diags)
+	if current == nil {
 		return nil, diags
 	}
 
@@ -191,9 +200,8 @@ func (r *DHCPConfigResource) apply(ctx context.Context, data *DHCPConfigResource
 		return diags
 	}
 
-	config, err := r.client.GetDHCPConfig()
-	if err != nil {
-		diags.AddError("Error reading DHCP config", err.Error())
+	config := r.readConfig(&diags)
+	if config == nil {
 		return diags
 	}
 
@@ -224,9 +232,8 @@ func (r *DHCPConfigResource) Read(ctx context.Context, req resource.ReadRequest,
 		return
 	}
 
-	config, err := r.client.GetDHCPConfig()
-	if err != nil {
-		resp.Diagnostics.AddError("Error reading DHCP config", err.Error())
+	config := r.readConfig(&resp.Diagnostics)
+	if config == nil {
 		return
 	}
 
