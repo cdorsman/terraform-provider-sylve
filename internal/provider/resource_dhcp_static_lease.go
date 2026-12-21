@@ -16,9 +16,10 @@ import (
 )
 
 var (
-	_ resource.Resource                = &DHCPStaticLeaseResource{}
-	_ resource.ResourceWithConfigure   = &DHCPStaticLeaseResource{}
-	_ resource.ResourceWithImportState = &DHCPStaticLeaseResource{}
+	_ resource.Resource                   = &DHCPStaticLeaseResource{}
+	_ resource.ResourceWithConfigure      = &DHCPStaticLeaseResource{}
+	_ resource.ResourceWithImportState    = &DHCPStaticLeaseResource{}
+	_ resource.ResourceWithValidateConfig = &DHCPStaticLeaseResource{}
 )
 
 func NewDHCPStaticLeaseResource() resource.Resource {
@@ -34,7 +35,9 @@ type DHCPStaticLeaseResourceModel struct {
 	ID          types.Int64  `tfsdk:"id"`
 	DHCPRangeID types.Int64  `tfsdk:"dhcp_range_id"`
 	IP          types.String `tfsdk:"ip"`
+	IPObjectID  types.Int64  `tfsdk:"ip_object_id"`
 	MAC         types.String `tfsdk:"mac"`
+	MACObjectID types.Int64  `tfsdk:"mac_object_id"`
 	DUID        types.String `tfsdk:"duid"`
 	Hostname    types.String `tfsdk:"hostname"`
 	Comments    types.String `tfsdk:"comments"`
@@ -59,11 +62,19 @@ func (r *DHCPStaticLeaseResource) Schema(_ context.Context, _ resource.SchemaReq
 				Required:            true,
 			},
 			"ip": schema.StringAttribute{
-				MarkdownDescription: "The fixed IP address. It must fall within the family of the range.",
-				Required:            true,
+				MarkdownDescription: "The fixed IP address. It must fall within the family of the range. Set either `ip` or `ip_object_id`.",
+				Optional:            true,
+			},
+			"ip_object_id": schema.Int64Attribute{
+				MarkdownDescription: "The ID of a `Host` `sylve_network_object` holding the fixed address. Set either `ip` or `ip_object_id`.",
+				Optional:            true,
 			},
 			"mac": schema.StringAttribute{
-				MarkdownDescription: "The MAC address of the client.",
+				MarkdownDescription: "The MAC address of the client. Set either `mac` or `mac_object_id`.",
+				Optional:            true,
+			},
+			"mac_object_id": schema.Int64Attribute{
+				MarkdownDescription: "The ID of a `Mac` `sylve_network_object` holding the client's MAC address. Set either `mac` or `mac_object_id`.",
 				Optional:            true,
 			},
 			"duid": schema.StringAttribute{
@@ -101,8 +112,36 @@ func (r *DHCPStaticLeaseResource) Configure(_ context.Context, req resource.Conf
 	r.client = c
 }
 
+// ValidateConfig requires exactly one of ip or ip_object_id, and at most one of mac or mac_object_id.
+func (r *DHCPStaticLeaseResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var data DHCPStaticLeaseResourceModel
+
+	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if data.IP.IsUnknown() || data.IPObjectID.IsUnknown() || data.MAC.IsUnknown() || data.MACObjectID.IsUnknown() {
+		return
+	}
+
+	if data.IP.IsNull() == data.IPObjectID.IsNull() {
+		resp.Diagnostics.AddAttributeError(
+			path.Root("ip"),
+			"Invalid DHCP static lease address",
+			"Set exactly one of `ip` or `ip_object_id`.",
+		)
+	}
+	if !data.MAC.IsNull() && !data.MACObjectID.IsNull() {
+		resp.Diagnostics.AddAttributeError(
+			path.Root("mac"),
+			"Invalid DHCP static lease MAC",
+			"Set at most one of `mac` or `mac_object_id`.",
+		)
+	}
+}
+
 func dhcpStaticLeaseRequest(data *DHCPStaticLeaseResourceModel) *client.DHCPStaticLeaseRequest {
-	return &client.DHCPStaticLeaseRequest{
+	req := &client.DHCPStaticLeaseRequest{
 		Hostname:    data.Hostname.ValueString(),
 		Comments:    data.Comments.ValueString(),
 		IPRaw:       data.IP.ValueString(),
@@ -110,6 +149,15 @@ func dhcpStaticLeaseRequest(data *DHCPStaticLeaseResourceModel) *client.DHCPStat
 		DUIDRaw:     data.DUID.ValueString(),
 		DHCPRangeID: uint(data.DHCPRangeID.ValueInt64()),
 	}
+	if !data.IPObjectID.IsNull() && !data.IPObjectID.IsUnknown() {
+		id := uint(data.IPObjectID.ValueInt64())
+		req.IPObjectID = &id
+	}
+	if !data.MACObjectID.IsNull() && !data.MACObjectID.IsUnknown() {
+		id := uint(data.MACObjectID.ValueInt64())
+		req.MACObjectID = &id
+	}
+	return req
 }
 
 func (r *DHCPStaticLeaseResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -150,8 +198,13 @@ func (r *DHCPStaticLeaseResource) Read(ctx context.Context, req resource.ReadReq
 	}
 
 	data.DHCPRangeID = types.Int64Value(int64(lease.DHCPRangeID))
-	data.IP = types.StringValue(lease.IPRaw)
-	data.MAC = optionalStringValue(lease.MACRaw)
+	// Leases that reference an IP object come back without a raw address; keep the configured values.
+	if lease.IPRaw != "" {
+		data.IP = types.StringValue(lease.IPRaw)
+	}
+	if lease.MACRaw != "" {
+		data.MAC = types.StringValue(lease.MACRaw)
+	}
 	data.DUID = optionalStringValue(lease.DUIDRaw)
 	data.Hostname = types.StringValue(lease.Hostname)
 	data.Comments = types.StringValue(lease.Comments)

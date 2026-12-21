@@ -16,13 +16,16 @@ type DHCPStaticLease struct {
 	DHCPRangeID uint   `json:"dhcpRangeId"`
 }
 
-// DHCPStaticLeaseRequest creates or replaces a static lease. Raw values are used
-// instead of network object references.
+// DHCPStaticLeaseRequest creates or replaces a static lease. The address is sent
+// either as a raw IP or as a Host network object (IPObjectID); Sylve rejects raw
+// addresses on some builds, so the object form is required there.
 type DHCPStaticLeaseRequest struct {
 	Hostname    string `json:"hostname"`
 	Comments    string `json:"comments"`
-	IPRaw       string `json:"ipRaw"`
-	MACRaw      string `json:"macRaw"`
+	IPObjectID  *uint  `json:"ipId,omitempty"`
+	IPRaw       string `json:"ipRaw,omitempty"`
+	MACObjectID *uint  `json:"macId,omitempty"`
+	MACRaw      string `json:"macRaw,omitempty"`
 	DUIDRaw     string `json:"duidRaw"`
 	DHCPRangeID uint   `json:"dhcpRangeId"`
 }

@@ -168,7 +168,7 @@ To boot a VM from an ISO already managed by Sylve Utilities, set `iso` on
 `iso = sylve_utility_download.debian.uuid`. The VM must be started and the
 installer completed through its console.
 
-DHCP for a switch needs three steps, in this order: `sylve_dhcp_config` lists the switch in `standard_switch_ids` (or `manual_switch_ids`), `sylve_dhcp_range` defines the pool on that switch, and `sylve_dhcp_static_lease` pins an address. `sylve_dhcp_range` fails if its switch is not in the DHCP config yet, so use `depends_on` or the references between resources. `sylve_dhcp_static_lease` requires `dhcp_range_id` and an `ip` in the same family as the range (`ipv4`), plus either `mac` or `duid`. The `sylve_dhcp_config` resource does not remove the DHCP config on destroy; it only manages the lists while it exists.
+DHCP for a switch needs three steps, in this order: `sylve_dhcp_config` lists the switch in `standard_switch_ids` (or `manual_switch_ids`), `sylve_dhcp_range` defines the pool on that switch, and `sylve_dhcp_static_lease` pins an address. `sylve_dhcp_range` fails if its switch is not in the DHCP config yet, so use `depends_on` or the references between resources. `sylve_dhcp_static_lease` requires `dhcp_range_id`, plus either `ip` or `ip_object_id` (a `Host` `sylve_network_object`), and either `mac`, `mac_object_id` (a `Mac` `sylve_network_object`) or `duid`. Some Sylve builds reject raw addresses and MACs for IPv4 leases, so use the object IDs there. The `sylve_dhcp_config` resource does not remove the DHCP config on destroy; it only manages the lists while it exists.
 
 ## Good to know
 
