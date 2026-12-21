@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -247,18 +248,32 @@ func (r *FirewallNATResource) Create(ctx context.Context, req resource.CreateReq
 		}
 	}
 
-	created, err := r.client.GetFirewallNATRule(id)
-	if err != nil || created == nil {
-		resp.Diagnostics.AddError("Error reading NAT rule after creation", fmt.Sprintf("%v", err))
-		return
-	}
-
-	if err := r.fill(ctx, &plan, created); err != nil {
-		resp.Diagnostics.AddError("Invalid NAT rule response", err.Error())
+	r.readBack(ctx, id, "creation", &plan, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
 		return
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+}
+
+// readBack fetches the rule after a create or update and copies it into data.
+// action is used in the error summary ("creation" or "update").
+func (r *FirewallNATResource) readBack(
+	ctx context.Context,
+	id int64,
+	action string,
+	data *FirewallNATResourceModel,
+	diagnostics *diag.Diagnostics,
+) {
+	rule, err := r.client.GetFirewallNATRule(id)
+	if err != nil || rule == nil {
+		diagnostics.AddError("Error reading NAT rule after "+action, fmt.Sprintf("%v", err))
+		return
+	}
+
+	if err := r.fill(ctx, data, rule); err != nil {
+		diagnostics.AddError("Invalid NAT rule response", err.Error())
+	}
 }
 
 func (r *FirewallNATResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -308,14 +323,8 @@ func (r *FirewallNATResource) Update(ctx context.Context, req resource.UpdateReq
 		return
 	}
 
-	updated, err := r.client.GetFirewallNATRule(id)
-	if err != nil || updated == nil {
-		resp.Diagnostics.AddError("Error reading NAT rule after update", fmt.Sprintf("%v", err))
-		return
-	}
-
-	if err := r.fill(ctx, &plan, updated); err != nil {
-		resp.Diagnostics.AddError("Invalid NAT rule response", err.Error())
+	r.readBack(ctx, id, "update", &plan, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
 		return
 	}
 
