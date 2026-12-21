@@ -1,7 +1,6 @@
 package client
 
 import (
-	"encoding/json"
 	"fmt"
 )
 
@@ -55,9 +54,9 @@ func (c *Client) CreateVMStorageFromImage(rid uint, req *VMStorageFromImageReque
 		return nil, err
 	}
 
-	var storage VMStorage
-	if err := json.Unmarshal(body, &storage); err != nil {
-		return nil, fmt.Errorf("error unmarshaling VM storage response: %w", err)
+	storage, err := decodeJSON[VMStorage](body, "VM storage response")
+	if err != nil {
+		return nil, err
 	}
 
 	return &storage, nil
@@ -69,9 +68,9 @@ func (c *Client) AttachVMStorage(rid uint, req *VMStorageAttachRequest) (*VMStor
 		return nil, err
 	}
 
-	var storage VMStorage
-	if err := json.Unmarshal(body, &storage); err != nil {
-		return nil, fmt.Errorf("error unmarshaling VM storage response: %w", err)
+	storage, err := decodeJSON[VMStorage](body, "VM storage response")
+	if err != nil {
+		return nil, err
 	}
 
 	return &storage, nil
@@ -83,9 +82,9 @@ func (c *Client) UpdateVMStorage(rid, storageID uint, req *VMStorageUpdateReques
 		return nil, err
 	}
 
-	var storage VMStorage
-	if err := json.Unmarshal(body, &storage); err != nil {
-		return nil, fmt.Errorf("error unmarshaling VM storage response: %w", err)
+	storage, err := decodeJSON[VMStorage](body, "VM storage response")
+	if err != nil {
+		return nil, err
 	}
 
 	return &storage, nil

@@ -1,7 +1,6 @@
 package client
 
 import (
-	"encoding/json"
 	"fmt"
 )
 
@@ -41,9 +40,9 @@ func (c *Client) GetDHCPStaticLease(id uint) (*DHCPStaticLease, error) {
 		return nil, err
 	}
 
-	var leases dhcpLeaseList
-	if err := json.Unmarshal(body, &leases); err != nil {
-		return nil, fmt.Errorf("error unmarshaling DHCP leases: %w", err)
+	leases, err := decodeJSON[dhcpLeaseList](body, "DHCP leases")
+	if err != nil {
+		return nil, err
 	}
 
 	for i := range leases.DB {
@@ -61,9 +60,9 @@ func (c *Client) CreateDHCPStaticLease(req *DHCPStaticLeaseRequest) (uint, error
 		return 0, err
 	}
 
-	var id uint
-	if err := json.Unmarshal(body, &id); err != nil {
-		return 0, fmt.Errorf("error unmarshaling DHCP lease id: %w", err)
+	id, err := decodeJSON[uint](body, "DHCP lease id")
+	if err != nil {
+		return 0, err
 	}
 
 	return id, nil

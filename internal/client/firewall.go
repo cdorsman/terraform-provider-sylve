@@ -1,7 +1,6 @@
 package client
 
 import (
-	"encoding/json"
 	"fmt"
 )
 
@@ -32,9 +31,9 @@ func (c *Client) CreateFirewallNATRule(rule *FirewallNATRule) (int64, error) {
 		return 0, err
 	}
 
-	var id int64
-	if err := json.Unmarshal(body, &id); err != nil {
-		return 0, fmt.Errorf("error unmarshaling NAT rule id: %w", err)
+	id, err := decodeJSON[int64](body, "NAT rule id")
+	if err != nil {
+		return 0, err
 	}
 
 	return id, nil
@@ -47,9 +46,9 @@ func (c *Client) GetFirewallNATRule(id int64) (*FirewallNATRule, error) {
 		return nil, err
 	}
 
-	var rules []FirewallNATRule
-	if err := json.Unmarshal(body, &rules); err != nil {
-		return nil, fmt.Errorf("error unmarshaling NAT rules: %w", err)
+	rules, err := decodeJSON[[]FirewallNATRule](body, "NAT rules")
+	if err != nil {
+		return nil, err
 	}
 
 	for i := range rules {

@@ -40,9 +40,9 @@ func (c *Client) ListUtilityDownloads() ([]UtilityDownload, error) {
 		return nil, err
 	}
 
-	var downloads []UtilityDownload
-	if err := json.Unmarshal(body, &downloads); err != nil {
-		return nil, fmt.Errorf("error unmarshaling utility downloads: %w", err)
+	downloads, err := decodeJSON[[]UtilityDownload](body, "utility downloads")
+	if err != nil {
+		return nil, err
 	}
 
 	return downloads, nil
@@ -54,9 +54,9 @@ func (c *Client) CreateUtilityDownload(req *UtilityDownloadRequest) (*UtilityDow
 		return nil, err
 	}
 
-	var download UtilityDownload
-	if err := json.Unmarshal(body, &download); err != nil {
-		return nil, fmt.Errorf("error unmarshaling utility download response: %w", err)
+	download, err := decodeJSON[UtilityDownload](body, "utility download response")
+	if err != nil {
+		return nil, err
 	}
 	if download.ID < 1 {
 		return nil, fmt.Errorf("Sylve returned an invalid utility download ID")

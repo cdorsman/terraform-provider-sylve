@@ -66,20 +66,7 @@ func (r *NetworkObjectResource) Schema(_ context.Context, _ resource.SchemaReque
 }
 
 func (r *NetworkObjectResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
-	if req.ProviderData == nil {
-		return
-	}
-
-	c, ok := req.ProviderData.(*client.Client)
-	if !ok {
-		resp.Diagnostics.AddError(
-			"Unexpected Resource Configure Type",
-			fmt.Sprintf("Expected *client.Client, got: %T. Please report this issue to the provider developers.", req.ProviderData),
-		)
-		return
-	}
-
-	r.client = c
+	r.client = configureClient(req.ProviderData, "Resource", &resp.Diagnostics)
 }
 
 func objectRequest(ctx context.Context, data *NetworkObjectResourceModel) (*client.NetworkObjectRequest, error) {

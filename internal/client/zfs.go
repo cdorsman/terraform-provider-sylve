@@ -1,7 +1,6 @@
 package client
 
 import (
-	"encoding/json"
 	"fmt"
 )
 
@@ -33,9 +32,9 @@ func (c *Client) FindZFSDataset(fullName string) (*ZFSDataset, error) {
 		return nil, err
 	}
 
-	var datasets []ZFSDataset
-	if err := json.Unmarshal(body, &datasets); err != nil {
-		return nil, fmt.Errorf("error unmarshaling datasets: %w", err)
+	datasets, err := decodeJSON[[]ZFSDataset](body, "datasets")
+	if err != nil {
+		return nil, err
 	}
 
 	for i := range datasets {

@@ -251,17 +251,23 @@ func (c *Client) DoRequest(method, endpoint string, body interface{}) ([]byte, e
 	return apiResp.Data, nil
 }
 
-// doJSON sends a request and decodes the JSON response into T. what names the response in errors.
-func doJSON[T any](c *Client, what, method, endpoint string, body interface{}) (T, error) {
+// decodeJSON decodes a response body into T. what names the payload in errors.
+func decodeJSON[T any](body []byte, what string) (T, error) {
 	var out T
-	respBody, err := c.DoRequest(method, endpoint, body)
-	if err != nil {
-		return out, err
-	}
-	if err := json.Unmarshal(respBody, &out); err != nil {
-		return out, fmt.Errorf("error unmarshaling %s response: %w", what, err)
+	if err := json.Unmarshal(body, &out); err != nil {
+		return out, fmt.Errorf("error unmarshaling %s: %w", what, err)
 	}
 	return out, nil
+}
+
+// doJSON sends a request and decodes the JSON response into T. what names the response in errors.
+func doJSON[T any](c *Client, what, method, endpoint string, body interface{}) (T, error) {
+	respBody, err := c.DoRequest(method, endpoint, body)
+	if err != nil {
+		var zero T
+		return zero, err
+	}
+	return decodeJSON[T](respBody, what+" response")
 }
 
 // VM Operations
@@ -430,16 +436,10 @@ func (c *Client) GetNetworkInterface(name string) (*NetworkInterface, error) {
 }
 
 func (c *Client) UpdateNetworkInterface(name string, updates *NetworkInterfaceUpdateRequest) (*NetworkInterface, error) {
-	respBody, err := c.DoRequest("PUT", fmt.Sprintf("/network/interface/%s/l3", name), updates)
+	iface, err := doJSON[NetworkInterface](c, "NetworkInterface", "PUT", fmt.Sprintf("/network/interface/%s/l3", name), updates)
 	if err != nil {
 		return nil, err
 	}
-
-	var iface NetworkInterface
-	if err := json.Unmarshal(respBody, &iface); err != nil {
-		return nil, fmt.Errorf("error unmarshaling NetworkInterface response: %w", err)
-	}
-
 	return &iface, nil
 }
 

@@ -34,9 +34,9 @@ func (c *Client) CreateNetworkObject(req *NetworkObjectRequest) (int64, error) {
 		return 0, err
 	}
 
-	var id int64
-	if err := json.Unmarshal(body, &id); err != nil {
-		return 0, fmt.Errorf("error unmarshaling network object id: %w", err)
+	id, err := decodeJSON[int64](body, "network object id")
+	if err != nil {
+		return 0, err
 	}
 
 	return id, nil
@@ -48,9 +48,9 @@ func (c *Client) ListNetworkObjects() ([]NetworkObject, error) {
 		return nil, err
 	}
 
-	var objects []NetworkObject
-	if err := json.Unmarshal(body, &objects); err != nil {
-		return nil, fmt.Errorf("error unmarshaling network objects: %w", err)
+	objects, err := decodeJSON[[]NetworkObject](body, "network objects")
+	if err != nil {
+		return nil, err
 	}
 
 	return objects, nil
@@ -137,9 +137,9 @@ func (c *Client) CreateStandardSwitch(req *StandardSwitchRequest) (int64, error)
 		return 0, err
 	}
 
-	var id int64
-	if err := json.Unmarshal(body, &id); err != nil {
-		return 0, fmt.Errorf("error unmarshaling switch id: %w", err)
+	id, err := decodeJSON[int64](body, "switch id")
+	if err != nil {
+		return 0, err
 	}
 
 	return id, nil

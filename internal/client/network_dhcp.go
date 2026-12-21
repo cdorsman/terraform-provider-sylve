@@ -1,7 +1,6 @@
 package client
 
 import (
-	"encoding/json"
 	"fmt"
 )
 
@@ -57,9 +56,9 @@ func (c *Client) GetDHCPConfig() (*DHCPConfig, error) {
 		return nil, err
 	}
 
-	var config DHCPConfig
-	if err := json.Unmarshal(body, &config); err != nil {
-		return nil, fmt.Errorf("error unmarshaling DHCP config: %w", err)
+	config, err := decodeJSON[DHCPConfig](body, "DHCP config")
+	if err != nil {
+		return nil, err
 	}
 
 	return &config, nil
@@ -76,9 +75,9 @@ func (c *Client) ListDHCPRanges() ([]DHCPRange, error) {
 		return nil, err
 	}
 
-	var ranges []DHCPRange
-	if err := json.Unmarshal(body, &ranges); err != nil {
-		return nil, fmt.Errorf("error unmarshaling DHCP ranges: %w", err)
+	ranges, err := decodeJSON[[]DHCPRange](body, "DHCP ranges")
+	if err != nil {
+		return nil, err
 	}
 
 	return ranges, nil
@@ -106,9 +105,9 @@ func (c *Client) CreateDHCPRange(req *DHCPRangeRequest) (uint, error) {
 		return 0, err
 	}
 
-	var id uint
-	if err := json.Unmarshal(body, &id); err != nil {
-		return 0, fmt.Errorf("error unmarshaling DHCP range id: %w", err)
+	id, err := decodeJSON[uint](body, "DHCP range id")
+	if err != nil {
+		return 0, err
 	}
 
 	return id, nil

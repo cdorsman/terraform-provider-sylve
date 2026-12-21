@@ -1,7 +1,6 @@
 package client
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -61,9 +60,9 @@ func (c *Client) ListVMTemplates() ([]VMTemplateSummary, error) {
 		return nil, err
 	}
 
-	var templates []VMTemplateSummary
-	if err := json.Unmarshal(body, &templates); err != nil {
-		return nil, fmt.Errorf("error unmarshaling VM templates: %w", err)
+	templates, err := decodeJSON[[]VMTemplateSummary](body, "VM templates")
+	if err != nil {
+		return nil, err
 	}
 
 	return templates, nil
@@ -78,9 +77,9 @@ func (c *Client) GetVMTemplate(id uint) (*VMTemplate, error) {
 		return nil, err
 	}
 
-	var template VMTemplate
-	if err := json.Unmarshal(body, &template); err != nil {
-		return nil, fmt.Errorf("error unmarshaling VM template: %w", err)
+	template, err := decodeJSON[VMTemplate](body, "VM template")
+	if err != nil {
+		return nil, err
 	}
 
 	return &template, nil
@@ -92,9 +91,9 @@ func (c *Client) CaptureVMTemplate(sourceRID uint, req *VMTemplateCaptureRequest
 		return nil, err
 	}
 
-	var task VMTemplateCaptureResponse
-	if err := json.Unmarshal(body, &task); err != nil {
-		return nil, fmt.Errorf("error unmarshaling VM template capture response: %w", err)
+	task, err := decodeJSON[VMTemplateCaptureResponse](body, "VM template capture response")
+	if err != nil {
+		return nil, err
 	}
 
 	return &task, nil
@@ -108,9 +107,9 @@ func (c *Client) GetLifecycleTask(id uint) (*LifecycleTask, error) {
 		return nil, err
 	}
 
-	var tasks []LifecycleTask
-	if err := json.Unmarshal(body, &tasks); err != nil {
-		return nil, fmt.Errorf("error unmarshaling lifecycle tasks: %w", err)
+	tasks, err := decodeJSON[[]LifecycleTask](body, "lifecycle tasks")
+	if err != nil {
+		return nil, err
 	}
 
 	for i := range tasks {
@@ -128,9 +127,9 @@ func (c *Client) CreateVMFromTemplate(templateID uint, req *VMFromTemplateReques
 		return nil, err
 	}
 
-	var task VMFromTemplateResponse
-	if err := json.Unmarshal(body, &task); err != nil {
-		return nil, fmt.Errorf("error unmarshaling VM from template response: %w", err)
+	task, err := decodeJSON[VMFromTemplateResponse](body, "VM from template response")
+	if err != nil {
+		return nil, err
 	}
 
 	return &task, nil
