@@ -251,6 +251,19 @@ func (c *Client) DoRequest(method, endpoint string, body interface{}) ([]byte, e
 	return apiResp.Data, nil
 }
 
+// doJSON sends a request and decodes the JSON response into T. what names the response in errors.
+func doJSON[T any](c *Client, what, method, endpoint string, body interface{}) (T, error) {
+	var out T
+	respBody, err := c.DoRequest(method, endpoint, body)
+	if err != nil {
+		return out, err
+	}
+	if err := json.Unmarshal(respBody, &out); err != nil {
+		return out, fmt.Errorf("error unmarshaling %s response: %w", what, err)
+	}
+	return out, nil
+}
+
 // VM Operations
 func (c *Client) CreateVM(vm *VMCreateRequest) error {
 	_, err := c.DoRequest("POST", "/vm", vm)
@@ -263,16 +276,10 @@ func (c *Client) StartVM(rid uint) error {
 }
 
 func (c *Client) GetVM(rid uint) (*VM, error) {
-	respBody, err := c.DoRequest("GET", fmt.Sprintf("/vm/%d", rid), nil)
+	vm, err := doJSON[VM](c, "VM", "GET", fmt.Sprintf("/vm/%d", rid), nil)
 	if err != nil {
 		return nil, err
 	}
-
-	var vm VM
-	if err := json.Unmarshal(respBody, &vm); err != nil {
-		return nil, fmt.Errorf("error unmarshaling VM response: %w", err)
-	}
-
 	return &vm, nil
 }
 
@@ -314,30 +321,18 @@ func (c *Client) UpdateVMCloudInit(rid uint, data, metadata, networkConfig strin
 }
 
 func (c *Client) AttachVMNetwork(rid uint, network *VMNetworkCreateRequest) (*VMNetwork, error) {
-	body, err := c.DoRequest("POST", fmt.Sprintf("/vm/%d/networks", rid), network)
+	attached, err := doJSON[VMNetwork](c, "VM network", "POST", fmt.Sprintf("/vm/%d/networks", rid), network)
 	if err != nil {
 		return nil, err
 	}
-
-	var attached VMNetwork
-	if err := json.Unmarshal(body, &attached); err != nil {
-		return nil, fmt.Errorf("error unmarshaling VM network response: %w", err)
-	}
-
 	return &attached, nil
 }
 
 func (c *Client) UpdateVMNetwork(rid uint, networkID int64, updates *VMNetworkUpdateRequest) (*VMNetwork, error) {
-	body, err := c.DoRequest("PATCH", fmt.Sprintf("/vm/%d/networks/%d", rid, networkID), updates)
+	updated, err := doJSON[VMNetwork](c, "VM network", "PATCH", fmt.Sprintf("/vm/%d/networks/%d", rid, networkID), updates)
 	if err != nil {
 		return nil, err
 	}
-
-	var updated VMNetwork
-	if err := json.Unmarshal(body, &updated); err != nil {
-		return nil, fmt.Errorf("error unmarshaling VM network response: %w", err)
-	}
-
 	return &updated, nil
 }
 
@@ -352,45 +347,19 @@ func (c *Client) DeleteVM(rid uint) error {
 }
 
 func (c *Client) ListVMs() ([]VM, error) {
-	respBody, err := c.DoRequest("GET", "/vm", nil)
-	if err != nil {
-		return nil, err
-	}
-
-	var vms []VM
-	if err := json.Unmarshal(respBody, &vms); err != nil {
-		return nil, fmt.Errorf("error unmarshaling VMs response: %w", err)
-	}
-
-	return vms, nil
+	return doJSON[[]VM](c, "VMs", "GET", "/vm", nil)
 }
 
 func (c *Client) CreateVMSnapshot(rid uint, snapshot *VMSnapshotCreateRequest) (*VMSnapshot, error) {
-	respBody, err := c.DoRequest("POST", fmt.Sprintf("/vm/%d/snapshots", rid), snapshot)
+	result, err := doJSON[VMSnapshot](c, "VM snapshot", "POST", fmt.Sprintf("/vm/%d/snapshots", rid), snapshot)
 	if err != nil {
 		return nil, err
 	}
-
-	var result VMSnapshot
-	if err := json.Unmarshal(respBody, &result); err != nil {
-		return nil, fmt.Errorf("error unmarshaling VM snapshot response: %w", err)
-	}
-
 	return &result, nil
 }
 
 func (c *Client) ListVMSnapshots(rid uint) ([]VMSnapshot, error) {
-	respBody, err := c.DoRequest("GET", fmt.Sprintf("/vm/%d/snapshots", rid), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	var snapshots []VMSnapshot
-	if err := json.Unmarshal(respBody, &snapshots); err != nil {
-		return nil, fmt.Errorf("error unmarshaling VM snapshots response: %w", err)
-	}
-
-	return snapshots, nil
+	return doJSON[[]VMSnapshot](c, "VM snapshots", "GET", fmt.Sprintf("/vm/%d/snapshots", rid), nil)
 }
 
 func (c *Client) DeleteVMSnapshot(rid, snapshotID uint) error {
@@ -415,16 +384,10 @@ func (c *Client) StartJail(ctid uint) error {
 }
 
 func (c *Client) GetJail(ctid uint) (*Jail, error) {
-	respBody, err := c.DoRequest("GET", fmt.Sprintf("/jail/%d", ctid), nil)
+	jail, err := doJSON[Jail](c, "Jail", "GET", fmt.Sprintf("/jail/%d", ctid), nil)
 	if err != nil {
 		return nil, err
 	}
-
-	var jail Jail
-	if err := json.Unmarshal(respBody, &jail); err != nil {
-		return nil, fmt.Errorf("error unmarshaling Jail response: %w", err)
-	}
-
 	return &jail, nil
 }
 
@@ -454,31 +417,15 @@ func (c *Client) DeleteJail(ctid uint) error {
 }
 
 func (c *Client) ListJails() ([]Jail, error) {
-	respBody, err := c.DoRequest("GET", "/jail", nil)
-	if err != nil {
-		return nil, err
-	}
-
-	var jails []Jail
-	if err := json.Unmarshal(respBody, &jails); err != nil {
-		return nil, fmt.Errorf("error unmarshaling Jails response: %w", err)
-	}
-
-	return jails, nil
+	return doJSON[[]Jail](c, "Jails", "GET", "/jail", nil)
 }
 
 // Network Operations
 func (c *Client) GetNetworkInterface(name string) (*NetworkInterface, error) {
-	respBody, err := c.DoRequest("GET", fmt.Sprintf("/network/interface/%s", name), nil)
+	iface, err := doJSON[NetworkInterface](c, "NetworkInterface", "GET", fmt.Sprintf("/network/interface/%s", name), nil)
 	if err != nil {
 		return nil, err
 	}
-
-	var iface NetworkInterface
-	if err := json.Unmarshal(respBody, &iface); err != nil {
-		return nil, fmt.Errorf("error unmarshaling NetworkInterface response: %w", err)
-	}
-
 	return &iface, nil
 }
 
@@ -497,31 +444,15 @@ func (c *Client) UpdateNetworkInterface(name string, updates *NetworkInterfaceUp
 }
 
 func (c *Client) ListNetworkInterfaces() ([]NetworkInterface, error) {
-	respBody, err := c.DoRequest("GET", "/network/interface", nil)
-	if err != nil {
-		return nil, err
-	}
-
-	var ifaces []NetworkInterface
-	if err := json.Unmarshal(respBody, &ifaces); err != nil {
-		return nil, fmt.Errorf("error unmarshaling NetworkInterfaces response: %w", err)
-	}
-
-	return ifaces, nil
+	return doJSON[[]NetworkInterface](c, "NetworkInterfaces", "GET", "/network/interface", nil)
 }
 
 // System Operations
 func (c *Client) GetSystemSettings() (*SystemSettings, error) {
-	respBody, err := c.DoRequest("GET", "/system/basic-settings", nil)
+	settings, err := doJSON[SystemSettings](c, "SystemSettings", "GET", "/system/basic-settings", nil)
 	if err != nil {
 		return nil, err
 	}
-
-	var settings SystemSettings
-	if err := json.Unmarshal(respBody, &settings); err != nil {
-		return nil, fmt.Errorf("error unmarshaling SystemSettings response: %w", err)
-	}
-
 	return &settings, nil
 }
 
