@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -209,7 +208,7 @@ func (r *VMFromTemplateResource) Read(ctx context.Context, req resource.ReadRequ
 
 	vm, err := r.client.GetVM(uint(data.RID.ValueInt64()))
 	if err != nil {
-		if strings.Contains(err.Error(), "(404)") {
+		if client.IsNotFound(err) {
 			resp.State.RemoveResource(ctx)
 			return
 		}

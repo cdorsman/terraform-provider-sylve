@@ -260,6 +260,11 @@ func decodeJSON[T any](body []byte, what string) (T, error) {
 	return out, nil
 }
 
+// IsNotFound reports whether err is an API error with HTTP status 404.
+func IsNotFound(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "(404)")
+}
+
 // doJSON sends a request and decodes the JSON response into T. what names the response in errors.
 func doJSON[T any](c *Client, what, method, endpoint string, body interface{}) (T, error) {
 	respBody, err := c.DoRequest(method, endpoint, body)

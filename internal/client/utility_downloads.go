@@ -68,7 +68,7 @@ func (c *Client) CreateUtilityDownload(req *UtilityDownloadRequest) (*UtilityDow
 func (c *Client) DeleteUtilityDownload(id int64) error {
 	body, err := c.DoRequest("DELETE", fmt.Sprintf("/utilities/downloads/%d", id), nil)
 	if err != nil {
-		if strings.Contains(err.Error(), "(404)") {
+		if IsNotFound(err) {
 			return nil
 		}
 		return err

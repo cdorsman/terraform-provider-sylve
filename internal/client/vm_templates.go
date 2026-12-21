@@ -2,7 +2,6 @@ package client
 
 import (
 	"fmt"
-	"strings"
 )
 
 type VMTemplateSummary struct {
@@ -71,7 +70,7 @@ func (c *Client) ListVMTemplates() ([]VMTemplateSummary, error) {
 func (c *Client) GetVMTemplate(id uint) (*VMTemplate, error) {
 	body, err := c.DoRequest("GET", fmt.Sprintf("/vm/templates/%d", id), nil)
 	if err != nil {
-		if strings.Contains(err.Error(), "(404)") {
+		if IsNotFound(err) {
 			return nil, nil
 		}
 		return nil, err
