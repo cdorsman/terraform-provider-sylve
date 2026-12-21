@@ -23,7 +23,7 @@ type JailsDataSource struct {
 }
 
 type JailsDataSourceModel struct {
-	ID    types.String `tfsdk:"id"`
+	ID    types.String    `tfsdk:"id"`
 	Jails []JailDataModel `tfsdk:"jails"`
 }
 

@@ -15,4 +15,7 @@ fmt:
 test:
 	go test -v -cover -timeout=120s -parallel=10 ./...
 
-.PHONY: fmt lint test build install
+testacc:
+	TF_ACC=1 go test -v -count=1 -timeout=20m ./tests/acceptance/...
+
+.PHONY: fmt lint test testacc build install
