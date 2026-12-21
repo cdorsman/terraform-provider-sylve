@@ -2,8 +2,6 @@ package provider
 
 import (
 	"context"
-	"fmt"
-	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -240,11 +238,5 @@ func (r *DHCPStaticLeaseResource) Delete(ctx context.Context, req resource.Delet
 }
 
 func (r *DHCPStaticLeaseResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	id, err := strconv.ParseInt(req.ID, 10, 64)
-	if err != nil {
-		resp.Diagnostics.AddError("Invalid DHCP static lease ID", fmt.Sprintf("Expected a numeric ID, got %q.", req.ID))
-		return
-	}
-
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
+	importNumericID(ctx, req, resp, "Invalid DHCP static lease ID")
 }

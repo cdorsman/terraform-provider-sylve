@@ -4,11 +4,9 @@ import (
 	"context"
 	"fmt"
 	"sort"
-	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
-	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
@@ -311,13 +309,7 @@ func (r *NetworkSwitchResource) Delete(ctx context.Context, req resource.DeleteR
 }
 
 func (r *NetworkSwitchResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	id, err := strconv.ParseInt(req.ID, 10, 64)
-	if err != nil {
-		resp.Diagnostics.AddError("Invalid switch ID", fmt.Sprintf("Expected a numeric ID, got %q.", req.ID))
-		return
-	}
-
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
+	importNumericID(ctx, req, resp, "Invalid switch ID")
 }
 
 func StandardSwitchRequest(ctx context.Context, data NetworkSwitchResourceModel) (*client.StandardSwitchRequest, diag.Diagnostics) {
