@@ -137,53 +137,45 @@ func (r *VMDiskResource) Create(ctx context.Context, req resource.CreateRequest,
 
 	var pool = data.Pool.ValueString()
 	size := data.Size.ValueInt64()
+	var bootOrder *int
+	if !data.BootOrder.IsNull() && !data.BootOrder.IsUnknown() {
+		value := int(data.BootOrder.ValueInt64())
+		bootOrder = &value
+	}
+
+	var storage *client.VMStorage
+	var err error
+	rid := uint(data.VMRID.ValueInt64())
 	if !data.SourceDownloadUUID.IsNull() && !data.SourceDownloadUUID.IsUnknown() && data.SourceDownloadUUID.ValueString() != "" {
-		imageRequest := &client.VMStorageFromImageRequest{
+		storage, err = r.client.CreateVMStorageFromImage(rid, &client.VMStorageFromImageRequest{
 			DownloadUUID: data.SourceDownloadUUID.ValueString(),
 			Name:         data.Name.ValueString(),
 			Pool:         pool,
 			StorageType:  data.StorageType.ValueString(),
 			Size:         &size,
 			Emulation:    data.Emulation.ValueString(),
-		}
-		if !data.BootOrder.IsNull() && !data.BootOrder.IsUnknown() {
-			bootOrder := int(data.BootOrder.ValueInt64())
-			imageRequest.BootOrder = &bootOrder
-		}
-
-		storage, err := r.client.CreateVMStorageFromImage(uint(data.VMRID.ValueInt64()), imageRequest)
+			BootOrder:    bootOrder,
+		})
 		if err != nil {
 			resp.Diagnostics.AddError("Error creating VM disk from image", err.Error())
 			return
 		}
-		if storage.ID < 1 {
-			resp.Diagnostics.AddError("Invalid VM disk response", "Sylve returned an invalid storage attachment ID.")
+	} else {
+		storage, err = r.client.AttachVMStorage(rid, &client.VMStorageAttachRequest{
+			AttachType:  "new",
+			Name:        data.Name.ValueString(),
+			Pool:        &pool,
+			StorageType: data.StorageType.ValueString(),
+			Size:        &size,
+			Emulation:   data.Emulation.ValueString(),
+			BootOrder:   bootOrder,
+		})
+		if err != nil {
+			resp.Diagnostics.AddError("Error attaching VM disk", err.Error())
 			return
 		}
-
-		r.setDiskState(&data, storage)
-		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
-		return
 	}
 
-	attachRequest := &client.VMStorageAttachRequest{
-		AttachType:  "new",
-		Name:        data.Name.ValueString(),
-		Pool:        &pool,
-		StorageType: data.StorageType.ValueString(),
-		Size:        &size,
-		Emulation:   data.Emulation.ValueString(),
-	}
-	if !data.BootOrder.IsNull() && !data.BootOrder.IsUnknown() {
-		bootOrder := int(data.BootOrder.ValueInt64())
-		attachRequest.BootOrder = &bootOrder
-	}
-
-	storage, err := r.client.AttachVMStorage(uint(data.VMRID.ValueInt64()), attachRequest)
-	if err != nil {
-		resp.Diagnostics.AddError("Error attaching VM disk", err.Error())
-		return
-	}
 	if storage.ID < 1 {
 		resp.Diagnostics.AddError("Invalid VM disk response", "Sylve returned an invalid storage attachment ID.")
 		return
