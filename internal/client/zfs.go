@@ -22,13 +22,13 @@ type ZFSFilesystemRequest struct {
 }
 
 func (c *Client) CreateZFSFilesystem(req *ZFSFilesystemRequest) error {
-	_, err := c.doRequest("POST", "/zfs/datasets/filesystem", req)
+	_, err := c.DoRequest("POST", "/zfs/datasets/filesystem", req)
 	return err
 }
 
 // FindZFSDataset returns nil when no dataset with the given full name exists.
 func (c *Client) FindZFSDataset(fullName string) (*ZFSDataset, error) {
-	body, err := c.doRequest("GET", "/zfs/datasets", nil)
+	body, err := c.DoRequest("GET", "/zfs/datasets", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -48,11 +48,11 @@ func (c *Client) FindZFSDataset(fullName string) (*ZFSDataset, error) {
 }
 
 func (c *Client) UpdateZFSFilesystem(guid string, properties map[string]string) error {
-	_, err := c.doRequest("PATCH", fmt.Sprintf("/zfs/datasets/filesystem/%s", guid), map[string]map[string]string{"properties": properties})
+	_, err := c.DoRequest("PATCH", fmt.Sprintf("/zfs/datasets/filesystem/%s", guid), map[string]map[string]string{"properties": properties})
 	return err
 }
 
 func (c *Client) DeleteZFSFilesystem(guid string) error {
-	_, err := c.doRequest("DELETE", fmt.Sprintf("/zfs/datasets/filesystem/%s", guid), nil)
+	_, err := c.DoRequest("DELETE", fmt.Sprintf("/zfs/datasets/filesystem/%s", guid), nil)
 	return err
 }

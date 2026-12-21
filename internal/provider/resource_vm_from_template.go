@@ -162,7 +162,7 @@ func (r *VMFromTemplateResource) Create(ctx context.Context, req resource.Create
 		if isKnownString(data.IPv4Gateway) {
 			gateway = data.IPv4Gateway.ValueString()
 		}
-		rendered, err := netplanStaticConfig(iface, data.IPv4Address.ValueString(), gateway, dns)
+		rendered, err := NetplanStaticConfig(iface, data.IPv4Address.ValueString(), gateway, dns)
 		if err != nil {
 			resp.Diagnostics.AddError("Invalid static network settings", err.Error())
 			return

@@ -56,7 +56,7 @@ type LifecycleTask struct {
 }
 
 func (c *Client) ListVMTemplates() ([]VMTemplateSummary, error) {
-	body, err := c.doRequest("GET", "/vm/templates", nil)
+	body, err := c.DoRequest("GET", "/vm/templates", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +70,7 @@ func (c *Client) ListVMTemplates() ([]VMTemplateSummary, error) {
 }
 
 func (c *Client) GetVMTemplate(id uint) (*VMTemplate, error) {
-	body, err := c.doRequest("GET", fmt.Sprintf("/vm/templates/%d", id), nil)
+	body, err := c.DoRequest("GET", fmt.Sprintf("/vm/templates/%d", id), nil)
 	if err != nil {
 		if strings.Contains(err.Error(), "(404)") {
 			return nil, nil
@@ -87,7 +87,7 @@ func (c *Client) GetVMTemplate(id uint) (*VMTemplate, error) {
 }
 
 func (c *Client) CaptureVMTemplate(sourceRID uint, req *VMTemplateCaptureRequest) (*VMTemplateCaptureResponse, error) {
-	body, err := c.doRequest("POST", fmt.Sprintf("/vm/%d/templates", sourceRID), req)
+	body, err := c.DoRequest("POST", fmt.Sprintf("/vm/%d/templates", sourceRID), req)
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +103,7 @@ func (c *Client) CaptureVMTemplate(sourceRID uint, req *VMTemplateCaptureRequest
 // GetLifecycleTask looks the task up in the recent lifecycle task list. Sylve builds
 // that do not serve GET /tasks/lifecycle/{id} answer it with the web UI HTML page.
 func (c *Client) GetLifecycleTask(id uint) (*LifecycleTask, error) {
-	body, err := c.doRequest("GET", "/tasks/lifecycle/recent?limit=200", nil)
+	body, err := c.DoRequest("GET", "/tasks/lifecycle/recent?limit=200", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +123,7 @@ func (c *Client) GetLifecycleTask(id uint) (*LifecycleTask, error) {
 }
 
 func (c *Client) CreateVMFromTemplate(templateID uint, req *VMFromTemplateRequest) (*VMFromTemplateResponse, error) {
-	body, err := c.doRequest("POST", fmt.Sprintf("/vm/templates/%d/vms", templateID), req)
+	body, err := c.DoRequest("POST", fmt.Sprintf("/vm/templates/%d/vms", templateID), req)
 	if err != nil {
 		return nil, err
 	}
@@ -137,6 +137,6 @@ func (c *Client) CreateVMFromTemplate(templateID uint, req *VMFromTemplateReques
 }
 
 func (c *Client) DeleteVMTemplate(id uint) error {
-	_, err := c.doRequest("DELETE", fmt.Sprintf("/vm/templates/%d", id), nil)
+	_, err := c.DoRequest("DELETE", fmt.Sprintf("/vm/templates/%d", id), nil)
 	return err
 }

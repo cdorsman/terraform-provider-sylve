@@ -127,7 +127,7 @@ func (r *VMTemplateResource) Create(ctx context.Context, req resource.CreateRequ
 		return
 	}
 	if existing != nil {
-		if err := validateTemplateSource(existing, data.Name.ValueString(), sourceRID); err != nil {
+		if err := ValidateTemplateSource(existing, data.Name.ValueString(), sourceRID); err != nil {
 			resp.Diagnostics.AddError(
 				"VM template name already exists",
 				err.Error(),
@@ -237,7 +237,7 @@ func (r *VMTemplateResource) findTemplateByName(name string) (*client.VMTemplate
 	return nil, nil
 }
 
-func validateTemplateSource(template *client.VMTemplate, name string, sourceRID uint) error {
+func ValidateTemplateSource(template *client.VMTemplate, name string, sourceRID uint) error {
 	if template == nil || template.SourceVMRID == sourceRID {
 		return nil
 	}

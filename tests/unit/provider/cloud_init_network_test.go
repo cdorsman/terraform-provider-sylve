@@ -1,12 +1,13 @@
-package provider
+package provider_test
 
 import (
 	"strings"
+	. "terraform-provider-sylve/internal/provider"
 	"testing"
 )
 
 func TestNetplanStaticConfig(t *testing.T) {
-	got, err := netplanStaticConfig("enp0s3", "10.10.10.50/24", "10.10.10.1", []string{"1.1.1.1"})
+	got, err := NetplanStaticConfig("enp0s3", "10.10.10.50/24", "10.10.10.1", []string{"1.1.1.1"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -28,7 +29,7 @@ func TestNetplanStaticConfig(t *testing.T) {
 		"bad dns entry":       {cidr: "10.10.10.50/24", dns: []string{"not-an-ip"}, wantErr: "dns_servers"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := netplanStaticConfig("enp0s3", tc.cidr, tc.gateway, tc.dns)
+			_, err := NetplanStaticConfig("enp0s3", tc.cidr, tc.gateway, tc.dns)
 			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 				t.Fatalf("expected error containing %q, got %v", tc.wantErr, err)
 			}

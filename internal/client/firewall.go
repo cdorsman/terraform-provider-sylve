@@ -27,7 +27,7 @@ type FirewallNATRule struct {
 }
 
 func (c *Client) CreateFirewallNATRule(rule *FirewallNATRule) (int64, error) {
-	body, err := c.doRequest("POST", "/network/firewall/nat", rule)
+	body, err := c.DoRequest("POST", "/network/firewall/nat", rule)
 	if err != nil {
 		return 0, err
 	}
@@ -42,7 +42,7 @@ func (c *Client) CreateFirewallNATRule(rule *FirewallNATRule) (int64, error) {
 
 // GetFirewallNATRule returns nil when no rule with the given id exists.
 func (c *Client) GetFirewallNATRule(id int64) (*FirewallNATRule, error) {
-	body, err := c.doRequest("GET", "/network/firewall/nat", nil)
+	body, err := c.DoRequest("GET", "/network/firewall/nat", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -62,11 +62,11 @@ func (c *Client) GetFirewallNATRule(id int64) (*FirewallNATRule, error) {
 }
 
 func (c *Client) UpdateFirewallNATRule(id int64, rule *FirewallNATRule) error {
-	_, err := c.doRequest("PUT", fmt.Sprintf("/network/firewall/nat/%d", id), rule)
+	_, err := c.DoRequest("PUT", fmt.Sprintf("/network/firewall/nat/%d", id), rule)
 	return err
 }
 
 func (c *Client) DeleteFirewallNATRule(id int64) error {
-	_, err := c.doRequest("DELETE", fmt.Sprintf("/network/firewall/nat/%d", id), nil)
+	_, err := c.DoRequest("DELETE", fmt.Sprintf("/network/firewall/nat/%d", id), nil)
 	return err
 }

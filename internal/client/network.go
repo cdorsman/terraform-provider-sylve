@@ -29,7 +29,7 @@ type NetworkObjectRequest struct {
 }
 
 func (c *Client) CreateNetworkObject(req *NetworkObjectRequest) (int64, error) {
-	body, err := c.doRequest("POST", "/network/object", req)
+	body, err := c.DoRequest("POST", "/network/object", req)
 	if err != nil {
 		return 0, err
 	}
@@ -43,7 +43,7 @@ func (c *Client) CreateNetworkObject(req *NetworkObjectRequest) (int64, error) {
 }
 
 func (c *Client) ListNetworkObjects() ([]NetworkObject, error) {
-	body, err := c.doRequest("GET", "/network/object", nil)
+	body, err := c.DoRequest("GET", "/network/object", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -73,12 +73,12 @@ func (c *Client) GetNetworkObject(id int64) (*NetworkObject, error) {
 }
 
 func (c *Client) UpdateNetworkObject(id int64, req *NetworkObjectRequest) error {
-	_, err := c.doRequest("PUT", fmt.Sprintf("/network/object/%d", id), req)
+	_, err := c.DoRequest("PUT", fmt.Sprintf("/network/object/%d", id), req)
 	return err
 }
 
 func (c *Client) DeleteNetworkObject(id int64) error {
-	_, err := c.doRequest("DELETE", fmt.Sprintf("/network/object/%d", id), nil)
+	_, err := c.DoRequest("DELETE", fmt.Sprintf("/network/object/%d", id), nil)
 	return err
 }
 
@@ -132,7 +132,7 @@ type StandardSwitchRequest struct {
 }
 
 func (c *Client) CreateStandardSwitch(req *StandardSwitchRequest) (int64, error) {
-	body, err := c.doRequest("POST", "/network/switch/standard", req)
+	body, err := c.DoRequest("POST", "/network/switch/standard", req)
 	if err != nil {
 		return 0, err
 	}
@@ -147,7 +147,7 @@ func (c *Client) CreateStandardSwitch(req *StandardSwitchRequest) (int64, error)
 
 // GetStandardSwitch returns nil when no standard switch with the given id exists.
 func (c *Client) GetStandardSwitch(id int64) (*StandardSwitch, error) {
-	body, err := c.doRequest("GET", "/network/switch", nil)
+	body, err := c.DoRequest("GET", "/network/switch", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -169,11 +169,11 @@ func (c *Client) GetStandardSwitch(id int64) (*StandardSwitch, error) {
 }
 
 func (c *Client) UpdateStandardSwitch(id int64, req *StandardSwitchRequest) error {
-	_, err := c.doRequest("PUT", fmt.Sprintf("/network/switch/standard/%d", id), req)
+	_, err := c.DoRequest("PUT", fmt.Sprintf("/network/switch/standard/%d", id), req)
 	return err
 }
 
 func (c *Client) DeleteStandardSwitch(id int64) error {
-	_, err := c.doRequest("DELETE", fmt.Sprintf("/network/switch/standard/%d", id), nil)
+	_, err := c.DoRequest("DELETE", fmt.Sprintf("/network/switch/standard/%d", id), nil)
 	return err
 }

@@ -1,6 +1,7 @@
-package provider
+package provider_test
 
 import (
+	. "terraform-provider-sylve/internal/provider"
 	"testing"
 
 	"terraform-provider-sylve/internal/client"
@@ -32,7 +33,7 @@ func TestValidateTemplateSource(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			err := validateTemplateSource(test.template, "base", test.sourceRID)
+			err := ValidateTemplateSource(test.template, "base", test.sourceRID)
 			if (err != nil) != test.wantErr {
 				t.Fatalf("validateTemplateSource() error = %v, wantErr %t", err, test.wantErr)
 			}

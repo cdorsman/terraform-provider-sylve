@@ -50,7 +50,7 @@ type VMStorageFromImageRequest struct {
 }
 
 func (c *Client) CreateVMStorageFromImage(rid uint, req *VMStorageFromImageRequest) (*VMStorage, error) {
-	body, err := c.doRequest("POST", fmt.Sprintf("/vm/%d/storage/from-image", rid), req)
+	body, err := c.DoRequest("POST", fmt.Sprintf("/vm/%d/storage/from-image", rid), req)
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +64,7 @@ func (c *Client) CreateVMStorageFromImage(rid uint, req *VMStorageFromImageReque
 }
 
 func (c *Client) AttachVMStorage(rid uint, req *VMStorageAttachRequest) (*VMStorage, error) {
-	body, err := c.doRequest("POST", fmt.Sprintf("/vm/%d/storage", rid), req)
+	body, err := c.DoRequest("POST", fmt.Sprintf("/vm/%d/storage", rid), req)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +78,7 @@ func (c *Client) AttachVMStorage(rid uint, req *VMStorageAttachRequest) (*VMStor
 }
 
 func (c *Client) UpdateVMStorage(rid, storageID uint, req *VMStorageUpdateRequest) (*VMStorage, error) {
-	body, err := c.doRequest("PATCH", fmt.Sprintf("/vm/%d/storage/%d", rid, storageID), req)
+	body, err := c.DoRequest("PATCH", fmt.Sprintf("/vm/%d/storage/%d", rid, storageID), req)
 	if err != nil {
 		return nil, err
 	}
@@ -96,6 +96,6 @@ func (c *Client) DetachVMStorage(rid, storageID uint, deleteBacking bool) error 
 	if deleteBacking {
 		endpoint += "?deleteBacking=true"
 	}
-	_, err := c.doRequest("DELETE", endpoint, nil)
+	_, err := c.DoRequest("DELETE", endpoint, nil)
 	return err
 }

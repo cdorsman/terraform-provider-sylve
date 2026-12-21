@@ -6,11 +6,11 @@ import (
 	"strings"
 )
 
-// netplanStaticConfig renders a cloud-init network-config (version 2, netplan
+// NetplanStaticConfig renders a cloud-init network-config (version 2, netplan
 // format) that gives one interface a static IPv4 address, an optional default
 // route and optional DNS servers. The address must be in CIDR form. The gateway
 // must lie inside the address's subnet.
-func netplanStaticConfig(iface, cidr, gateway string, dns []string) (string, error) {
+func NetplanStaticConfig(iface, cidr, gateway string, dns []string) (string, error) {
 	prefix, err := netip.ParsePrefix(cidr)
 	if err != nil || !prefix.Addr().Is4() {
 		return "", fmt.Errorf("ipv4_address %q must be an IPv4 address in CIDR form, for example 10.10.10.50/24", cidr)

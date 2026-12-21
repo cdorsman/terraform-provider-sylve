@@ -1,9 +1,10 @@
-package client
+package client_test
 
 import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	. "terraform-provider-sylve/internal/client"
 	"testing"
 )
 
@@ -15,7 +16,7 @@ func TestDoRequestIncludesAPIErrorCode(t *testing.T) {
 	defer server.Close()
 
 	c := NewClient(server.URL, "test-token")
-	_, err := c.doRequest(http.MethodGet, "/network/switch", nil)
+	_, err := c.DoRequest(http.MethodGet, "/network/switch", nil)
 	if err == nil {
 		t.Fatal("doRequest() error = nil, want API conflict")
 	}

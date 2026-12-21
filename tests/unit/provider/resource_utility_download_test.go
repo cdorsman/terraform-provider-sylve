@@ -1,11 +1,14 @@
-package provider
+package provider_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	. "terraform-provider-sylve/internal/provider"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"terraform-provider-sylve/internal/client"
 )
@@ -23,7 +26,8 @@ func TestFindMatchingUtilityDownload(t *testing.T) {
 	}))
 	defer server.Close()
 
-	r := &UtilityDownloadResource{client: client.NewClient(server.URL, "test-token")}
+	r := NewUtilityDownloadResource().(*UtilityDownloadResource)
+	r.Configure(context.Background(), resource.ConfigureRequest{ProviderData: client.NewClient(server.URL, "test-token")}, &resource.ConfigureResponse{})
 	data := UtilityDownloadResourceModel{
 		URL:                    types.StringValue("https://example.invalid/image.raw"),
 		Filename:               types.StringNull(),
@@ -34,7 +38,7 @@ func TestFindMatchingUtilityDownload(t *testing.T) {
 		AutomaticRawConversion: types.BoolValue(false),
 	}
 
-	download, err := r.findMatchingDownload(data)
+	download, err := r.FindMatchingDownload(data)
 	if err != nil {
 		t.Fatalf("findMatchingDownload() error = %v", err)
 	}
@@ -43,14 +47,14 @@ func TestFindMatchingUtilityDownload(t *testing.T) {
 	}
 
 	data.AutomaticRawConversion = types.BoolValue(true)
-	download, err = r.findMatchingDownload(data)
+	download, err = r.FindMatchingDownload(data)
 	if err == nil || download != nil {
 		t.Fatalf("findMatchingDownload() = (%+v, %v), want an options conflict", download, err)
 	}
 
 	isUpload = true
 	data.AutomaticRawConversion = types.BoolValue(false)
-	download, err = r.findMatchingDownload(data)
+	download, err = r.FindMatchingDownload(data)
 	if err == nil || download != nil {
 		t.Fatalf("findMatchingDownload() = (%+v, %v), want uploaded-file conflict", download, err)
 	}

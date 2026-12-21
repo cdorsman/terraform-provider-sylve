@@ -7,7 +7,7 @@ import (
 
 // Login authenticates with a Sylve user and returns the API token.
 func (c *Client) Login(username, password string) (string, error) {
-	body, err := c.doRequest("POST", "/auth/login", map[string]string{
+	body, err := c.DoRequest("POST", "/auth/login", map[string]string{
 		"username": username,
 		"password": password,
 		"authType": "sylve",

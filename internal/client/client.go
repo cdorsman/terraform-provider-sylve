@@ -199,8 +199,8 @@ type APIError struct {
 	Details string `json:"details,omitempty"`
 }
 
-// doRequest performs HTTP requests to the Sylve API
-func (c *Client) doRequest(method, endpoint string, body interface{}) ([]byte, error) {
+// DoRequest performs HTTP requests to the Sylve API
+func (c *Client) DoRequest(method, endpoint string, body interface{}) ([]byte, error) {
 	url := fmt.Sprintf("%s/api%s", c.BaseURL, endpoint)
 
 	var bodyReader io.Reader
@@ -253,17 +253,17 @@ func (c *Client) doRequest(method, endpoint string, body interface{}) ([]byte, e
 
 // VM Operations
 func (c *Client) CreateVM(vm *VMCreateRequest) error {
-	_, err := c.doRequest("POST", "/vm", vm)
+	_, err := c.DoRequest("POST", "/vm", vm)
 	return err
 }
 
 func (c *Client) StartVM(rid uint) error {
-	_, err := c.doRequest("POST", fmt.Sprintf("/vm/%d/actions/start", rid), nil)
+	_, err := c.DoRequest("POST", fmt.Sprintf("/vm/%d/actions/start", rid), nil)
 	return err
 }
 
 func (c *Client) GetVM(rid uint) (*VM, error) {
-	respBody, err := c.doRequest("GET", fmt.Sprintf("/vm/%d", rid), nil)
+	respBody, err := c.DoRequest("GET", fmt.Sprintf("/vm/%d", rid), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -277,18 +277,18 @@ func (c *Client) GetVM(rid uint) (*VM, error) {
 }
 
 func (c *Client) UpdateVMName(rid uint, name string) error {
-	_, err := c.doRequest("PATCH", fmt.Sprintf("/vm/%d/name", rid), map[string]string{"name": name})
+	_, err := c.DoRequest("PATCH", fmt.Sprintf("/vm/%d/name", rid), map[string]string{"name": name})
 	return err
 }
 
 func (c *Client) UpdateVMDescription(rid uint, description string) error {
-	_, err := c.doRequest("PATCH", fmt.Sprintf("/vm/%d/description", rid), map[string]string{"description": description})
+	_, err := c.DoRequest("PATCH", fmt.Sprintf("/vm/%d/description", rid), map[string]string{"description": description})
 	return err
 }
 
 // UpdateVMCPU requires the VM to be shut off.
 func (c *Client) UpdateVMCPU(rid uint, sockets, cores, threads int64) error {
-	_, err := c.doRequest("PUT", fmt.Sprintf("/vm/%d/hardware/cpu", rid), map[string]int64{
+	_, err := c.DoRequest("PUT", fmt.Sprintf("/vm/%d/hardware/cpu", rid), map[string]int64{
 		"cpuSockets": sockets,
 		"cpuCores":   cores,
 		"cpuThreads": threads,
@@ -298,14 +298,14 @@ func (c *Client) UpdateVMCPU(rid uint, sockets, cores, threads int64) error {
 
 // UpdateVMRAM requires the VM to be shut off.
 func (c *Client) UpdateVMRAM(rid uint, ram int64) error {
-	_, err := c.doRequest("PUT", fmt.Sprintf("/vm/%d/hardware/ram", rid), map[string]int64{"ram": ram})
+	_, err := c.DoRequest("PUT", fmt.Sprintf("/vm/%d/hardware/ram", rid), map[string]int64{"ram": ram})
 	return err
 }
 
 // UpdateVMCloudInit replaces the cloud-init user data, metadata and network config.
 // Sylve requires the VM to be shut off and rejects data without metadata.
 func (c *Client) UpdateVMCloudInit(rid uint, data, metadata, networkConfig string) error {
-	_, err := c.doRequest("PUT", fmt.Sprintf("/vm/%d/options/cloud-init", rid), map[string]string{
+	_, err := c.DoRequest("PUT", fmt.Sprintf("/vm/%d/options/cloud-init", rid), map[string]string{
 		"data":          data,
 		"metadata":      metadata,
 		"networkConfig": networkConfig,
@@ -314,7 +314,7 @@ func (c *Client) UpdateVMCloudInit(rid uint, data, metadata, networkConfig strin
 }
 
 func (c *Client) AttachVMNetwork(rid uint, network *VMNetworkCreateRequest) (*VMNetwork, error) {
-	body, err := c.doRequest("POST", fmt.Sprintf("/vm/%d/networks", rid), network)
+	body, err := c.DoRequest("POST", fmt.Sprintf("/vm/%d/networks", rid), network)
 	if err != nil {
 		return nil, err
 	}
@@ -328,7 +328,7 @@ func (c *Client) AttachVMNetwork(rid uint, network *VMNetworkCreateRequest) (*VM
 }
 
 func (c *Client) UpdateVMNetwork(rid uint, networkID int64, updates *VMNetworkUpdateRequest) (*VMNetwork, error) {
-	body, err := c.doRequest("PATCH", fmt.Sprintf("/vm/%d/networks/%d", rid, networkID), updates)
+	body, err := c.DoRequest("PATCH", fmt.Sprintf("/vm/%d/networks/%d", rid, networkID), updates)
 	if err != nil {
 		return nil, err
 	}
@@ -342,17 +342,17 @@ func (c *Client) UpdateVMNetwork(rid uint, networkID int64, updates *VMNetworkUp
 }
 
 func (c *Client) DetachVMNetwork(rid uint, networkID int64) error {
-	_, err := c.doRequest("DELETE", fmt.Sprintf("/vm/%d/networks/%d", rid, networkID), nil)
+	_, err := c.DoRequest("DELETE", fmt.Sprintf("/vm/%d/networks/%d", rid, networkID), nil)
 	return err
 }
 
 func (c *Client) DeleteVM(rid uint) error {
-	_, err := c.doRequest("DELETE", fmt.Sprintf("/vm/%d?deletemacs=true&deleterawdisks=true&deletevolumes=true", rid), nil)
+	_, err := c.DoRequest("DELETE", fmt.Sprintf("/vm/%d?deletemacs=true&deleterawdisks=true&deletevolumes=true", rid), nil)
 	return err
 }
 
 func (c *Client) ListVMs() ([]VM, error) {
-	respBody, err := c.doRequest("GET", "/vm", nil)
+	respBody, err := c.DoRequest("GET", "/vm", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -366,7 +366,7 @@ func (c *Client) ListVMs() ([]VM, error) {
 }
 
 func (c *Client) CreateVMSnapshot(rid uint, snapshot *VMSnapshotCreateRequest) (*VMSnapshot, error) {
-	respBody, err := c.doRequest("POST", fmt.Sprintf("/vm/%d/snapshots", rid), snapshot)
+	respBody, err := c.DoRequest("POST", fmt.Sprintf("/vm/%d/snapshots", rid), snapshot)
 	if err != nil {
 		return nil, err
 	}
@@ -380,7 +380,7 @@ func (c *Client) CreateVMSnapshot(rid uint, snapshot *VMSnapshotCreateRequest) (
 }
 
 func (c *Client) ListVMSnapshots(rid uint) ([]VMSnapshot, error) {
-	respBody, err := c.doRequest("GET", fmt.Sprintf("/vm/%d/snapshots", rid), nil)
+	respBody, err := c.DoRequest("GET", fmt.Sprintf("/vm/%d/snapshots", rid), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -394,28 +394,28 @@ func (c *Client) ListVMSnapshots(rid uint) ([]VMSnapshot, error) {
 }
 
 func (c *Client) DeleteVMSnapshot(rid, snapshotID uint) error {
-	_, err := c.doRequest("DELETE", fmt.Sprintf("/vm/%d/snapshots/%d", rid, snapshotID), nil)
+	_, err := c.DoRequest("DELETE", fmt.Sprintf("/vm/%d/snapshots/%d", rid, snapshotID), nil)
 	return err
 }
 
 func (c *Client) RestoreVMSnapshot(rid, snapshotID uint) error {
-	_, err := c.doRequest("POST", fmt.Sprintf("/vm/%d/snapshots/%d/rollback", rid, snapshotID), nil)
+	_, err := c.DoRequest("POST", fmt.Sprintf("/vm/%d/snapshots/%d/rollback", rid, snapshotID), nil)
 	return err
 }
 
 // Jail Operations
 func (c *Client) CreateJail(jail *JailCreateRequest) error {
-	_, err := c.doRequest("POST", "/jail", jail)
+	_, err := c.DoRequest("POST", "/jail", jail)
 	return err
 }
 
 func (c *Client) StartJail(ctid uint) error {
-	_, err := c.doRequest("POST", fmt.Sprintf("/jail/%d/actions/start", ctid), nil)
+	_, err := c.DoRequest("POST", fmt.Sprintf("/jail/%d/actions/start", ctid), nil)
 	return err
 }
 
 func (c *Client) GetJail(ctid uint) (*Jail, error) {
-	respBody, err := c.doRequest("GET", fmt.Sprintf("/jail/%d", ctid), nil)
+	respBody, err := c.DoRequest("GET", fmt.Sprintf("/jail/%d", ctid), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -429,32 +429,32 @@ func (c *Client) GetJail(ctid uint) (*Jail, error) {
 }
 
 func (c *Client) UpdateJailName(ctid uint, name string) error {
-	_, err := c.doRequest("PATCH", fmt.Sprintf("/jail/%d/name", ctid), map[string]string{"name": name})
+	_, err := c.DoRequest("PATCH", fmt.Sprintf("/jail/%d/name", ctid), map[string]string{"name": name})
 	return err
 }
 
 func (c *Client) UpdateJailDescription(ctid uint, description string) error {
-	_, err := c.doRequest("PATCH", fmt.Sprintf("/jail/%d/description", ctid), map[string]string{"description": description})
+	_, err := c.DoRequest("PATCH", fmt.Sprintf("/jail/%d/description", ctid), map[string]string{"description": description})
 	return err
 }
 
 func (c *Client) UpdateJailCores(ctid uint, cores int64) error {
-	_, err := c.doRequest("PUT", fmt.Sprintf("/jail/%d/hardware/cpu", ctid), map[string]int64{"cores": cores})
+	_, err := c.DoRequest("PUT", fmt.Sprintf("/jail/%d/hardware/cpu", ctid), map[string]int64{"cores": cores})
 	return err
 }
 
 func (c *Client) UpdateJailMemory(ctid uint, memory int64) error {
-	_, err := c.doRequest("PUT", fmt.Sprintf("/jail/%d/hardware/ram", ctid), map[string]int64{"memory": memory})
+	_, err := c.DoRequest("PUT", fmt.Sprintf("/jail/%d/hardware/ram", ctid), map[string]int64{"memory": memory})
 	return err
 }
 
 func (c *Client) DeleteJail(ctid uint) error {
-	_, err := c.doRequest("DELETE", fmt.Sprintf("/jail/%d?deletemacs=true&deleterootfs=true", ctid), nil)
+	_, err := c.DoRequest("DELETE", fmt.Sprintf("/jail/%d?deletemacs=true&deleterootfs=true", ctid), nil)
 	return err
 }
 
 func (c *Client) ListJails() ([]Jail, error) {
-	respBody, err := c.doRequest("GET", "/jail", nil)
+	respBody, err := c.DoRequest("GET", "/jail", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -469,7 +469,7 @@ func (c *Client) ListJails() ([]Jail, error) {
 
 // Network Operations
 func (c *Client) GetNetworkInterface(name string) (*NetworkInterface, error) {
-	respBody, err := c.doRequest("GET", fmt.Sprintf("/network/interface/%s", name), nil)
+	respBody, err := c.DoRequest("GET", fmt.Sprintf("/network/interface/%s", name), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -483,7 +483,7 @@ func (c *Client) GetNetworkInterface(name string) (*NetworkInterface, error) {
 }
 
 func (c *Client) UpdateNetworkInterface(name string, updates *NetworkInterfaceUpdateRequest) (*NetworkInterface, error) {
-	respBody, err := c.doRequest("PUT", fmt.Sprintf("/network/interface/%s/l3", name), updates)
+	respBody, err := c.DoRequest("PUT", fmt.Sprintf("/network/interface/%s/l3", name), updates)
 	if err != nil {
 		return nil, err
 	}
@@ -497,7 +497,7 @@ func (c *Client) UpdateNetworkInterface(name string, updates *NetworkInterfaceUp
 }
 
 func (c *Client) ListNetworkInterfaces() ([]NetworkInterface, error) {
-	respBody, err := c.doRequest("GET", "/network/interface", nil)
+	respBody, err := c.DoRequest("GET", "/network/interface", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -512,7 +512,7 @@ func (c *Client) ListNetworkInterfaces() ([]NetworkInterface, error) {
 
 // System Operations
 func (c *Client) GetSystemSettings() (*SystemSettings, error) {
-	respBody, err := c.doRequest("GET", "/system/basic-settings", nil)
+	respBody, err := c.DoRequest("GET", "/system/basic-settings", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -527,11 +527,11 @@ func (c *Client) GetSystemSettings() (*SystemSettings, error) {
 
 // SetUsablePools replaces the complete set of ZFS pools Sylve may use.
 func (c *Client) SetUsablePools(pools []string) error {
-	_, err := c.doRequest("PUT", "/system/basic-settings/pools", pools)
+	_, err := c.DoRequest("PUT", "/system/basic-settings/pools", pools)
 	return err
 }
 
 func (c *Client) SetServiceEnabled(service string, enabled bool) error {
-	_, err := c.doRequest("PATCH", fmt.Sprintf("/system/basic-settings/services/%s", service), map[string]bool{"enabled": enabled})
+	_, err := c.DoRequest("PATCH", fmt.Sprintf("/system/basic-settings/services/%s", service), map[string]bool{"enabled": enabled})
 	return err
 }

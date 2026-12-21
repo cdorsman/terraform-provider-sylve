@@ -52,7 +52,7 @@ type DHCPRangeRequest struct {
 }
 
 func (c *Client) GetDHCPConfig() (*DHCPConfig, error) {
-	body, err := c.doRequest("GET", "/network/dhcp/config", nil)
+	body, err := c.DoRequest("GET", "/network/dhcp/config", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -66,12 +66,12 @@ func (c *Client) GetDHCPConfig() (*DHCPConfig, error) {
 }
 
 func (c *Client) ModifyDHCPConfig(req *DHCPConfigRequest) error {
-	_, err := c.doRequest("PUT", "/network/dhcp/config", req)
+	_, err := c.DoRequest("PUT", "/network/dhcp/config", req)
 	return err
 }
 
 func (c *Client) ListDHCPRanges() ([]DHCPRange, error) {
-	body, err := c.doRequest("GET", "/network/dhcp/range", nil)
+	body, err := c.DoRequest("GET", "/network/dhcp/range", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +101,7 @@ func (c *Client) GetDHCPRange(id uint) (*DHCPRange, error) {
 }
 
 func (c *Client) CreateDHCPRange(req *DHCPRangeRequest) (uint, error) {
-	body, err := c.doRequest("POST", "/network/dhcp/range", req)
+	body, err := c.DoRequest("POST", "/network/dhcp/range", req)
 	if err != nil {
 		return 0, err
 	}
@@ -115,11 +115,11 @@ func (c *Client) CreateDHCPRange(req *DHCPRangeRequest) (uint, error) {
 }
 
 func (c *Client) UpdateDHCPRange(id uint, req *DHCPRangeRequest) error {
-	_, err := c.doRequest("PUT", fmt.Sprintf("/network/dhcp/range/%d", id), req)
+	_, err := c.DoRequest("PUT", fmt.Sprintf("/network/dhcp/range/%d", id), req)
 	return err
 }
 
 func (c *Client) DeleteDHCPRange(id uint) error {
-	_, err := c.doRequest("DELETE", fmt.Sprintf("/network/dhcp/range/%d", id), nil)
+	_, err := c.DoRequest("DELETE", fmt.Sprintf("/network/dhcp/range/%d", id), nil)
 	return err
 }

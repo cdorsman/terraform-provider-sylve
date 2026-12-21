@@ -36,7 +36,7 @@ type dhcpLeaseList struct {
 
 // GetDHCPStaticLease returns nil when no static lease with the given id exists.
 func (c *Client) GetDHCPStaticLease(id uint) (*DHCPStaticLease, error) {
-	body, err := c.doRequest("GET", "/network/dhcp/lease", nil)
+	body, err := c.DoRequest("GET", "/network/dhcp/lease", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +56,7 @@ func (c *Client) GetDHCPStaticLease(id uint) (*DHCPStaticLease, error) {
 }
 
 func (c *Client) CreateDHCPStaticLease(req *DHCPStaticLeaseRequest) (uint, error) {
-	body, err := c.doRequest("POST", "/network/dhcp/lease", req)
+	body, err := c.DoRequest("POST", "/network/dhcp/lease", req)
 	if err != nil {
 		return 0, err
 	}
@@ -70,11 +70,11 @@ func (c *Client) CreateDHCPStaticLease(req *DHCPStaticLeaseRequest) (uint, error
 }
 
 func (c *Client) UpdateDHCPStaticLease(id uint, req *DHCPStaticLeaseRequest) error {
-	_, err := c.doRequest("PUT", fmt.Sprintf("/network/dhcp/lease/%d", id), req)
+	_, err := c.DoRequest("PUT", fmt.Sprintf("/network/dhcp/lease/%d", id), req)
 	return err
 }
 
 func (c *Client) DeleteDHCPStaticLease(id uint) error {
-	_, err := c.doRequest("DELETE", fmt.Sprintf("/network/dhcp/lease/%d", id), nil)
+	_, err := c.DoRequest("DELETE", fmt.Sprintf("/network/dhcp/lease/%d", id), nil)
 	return err
 }

@@ -1,9 +1,10 @@
-package client
+package client_test
 
 import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	. "terraform-provider-sylve/internal/client"
 	"testing"
 )
 

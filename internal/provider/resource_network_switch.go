@@ -215,7 +215,7 @@ func (r *NetworkSwitchResource) Create(ctx context.Context, req resource.CreateR
 		return
 	}
 
-	switchRequest, diagnostics := standardSwitchRequest(ctx, data)
+	switchRequest, diagnostics := StandardSwitchRequest(ctx, data)
 	resp.Diagnostics.Append(diagnostics...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -234,7 +234,7 @@ func (r *NetworkSwitchResource) Create(ctx context.Context, req resource.CreateR
 		resp.Diagnostics.AddError("Error reading switch after creation", fmt.Sprintf("%v", err))
 		return
 	}
-	if !standardSwitchVLANConfigMatches(sw, switchRequest) {
+	if !StandardSwitchVLANConfigMatches(sw, switchRequest) {
 		resp.Diagnostics.AddError("Switch VLAN configuration mismatch", "Sylve did not apply the requested VLAN settings.")
 		return
 	}
@@ -279,7 +279,7 @@ func (r *NetworkSwitchResource) Update(ctx context.Context, req resource.UpdateR
 		return
 	}
 
-	switchRequest, diagnostics := standardSwitchRequest(ctx, plan)
+	switchRequest, diagnostics := StandardSwitchRequest(ctx, plan)
 	resp.Diagnostics.Append(diagnostics...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -293,7 +293,7 @@ func (r *NetworkSwitchResource) Update(ctx context.Context, req resource.UpdateR
 		resp.Diagnostics.AddError("Error reading switch after update", fmt.Sprintf("%v", err))
 		return
 	}
-	if !standardSwitchVLANConfigMatches(sw, switchRequest) {
+	if !StandardSwitchVLANConfigMatches(sw, switchRequest) {
 		resp.Diagnostics.AddError("Switch VLAN configuration mismatch", "Sylve did not apply the requested VLAN settings.")
 		return
 	}
@@ -327,7 +327,7 @@ func (r *NetworkSwitchResource) ImportState(ctx context.Context, req resource.Im
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
 }
 
-func standardSwitchRequest(ctx context.Context, data NetworkSwitchResourceModel) (*client.StandardSwitchRequest, diag.Diagnostics) {
+func StandardSwitchRequest(ctx context.Context, data NetworkSwitchResourceModel) (*client.StandardSwitchRequest, diag.Diagnostics) {
 	var diagnostics diag.Diagnostics
 	var ports []string
 	if !data.Ports.IsNull() && !data.Ports.IsUnknown() {
@@ -419,19 +419,19 @@ func (r *NetworkSwitchResource) setSwitchState(
 	data.Ports = ports
 
 	if len(policies) == 0 {
-		data.PortPolicies = types.MapNull(types.ObjectType{AttrTypes: networkSwitchPortVLANPolicyAttrTypes()})
+		data.PortPolicies = types.MapNull(types.ObjectType{AttrTypes: NetworkSwitchPortVLANPolicyAttrTypes()})
 		return
 	}
 	policyMap, diags := types.MapValueFrom(
 		ctx,
-		types.ObjectType{AttrTypes: networkSwitchPortVLANPolicyAttrTypes()},
+		types.ObjectType{AttrTypes: NetworkSwitchPortVLANPolicyAttrTypes()},
 		policies,
 	)
 	diagnostics.Append(diags...)
 	data.PortPolicies = policyMap
 }
 
-func networkSwitchPortVLANPolicyAttrTypes() map[string]attr.Type {
+func NetworkSwitchPortVLANPolicyAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
 		"mode":          types.StringType,
 		"untagged_vlan": types.Int64Type,
@@ -454,7 +454,7 @@ func int64ValueOrNull(value *int64) types.Int64 {
 	return types.Int64Value(*value)
 }
 
-func standardSwitchVLANConfigMatches(sw *client.StandardSwitch, request *client.StandardSwitchRequest) bool {
+func StandardSwitchVLANConfigMatches(sw *client.StandardSwitch, request *client.StandardSwitchRequest) bool {
 	if sw == nil || request == nil ||
 		sw.VLAN != request.VLAN ||
 		sw.VLANFiltering != request.VLANFiltering ||

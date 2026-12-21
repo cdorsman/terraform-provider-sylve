@@ -1,7 +1,8 @@
-package provider
+package provider_test
 
 import (
 	"context"
+	. "terraform-provider-sylve/internal/provider"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -16,7 +17,7 @@ func TestStandardSwitchRequestIncludesVLANPolicy(t *testing.T) {
 	}
 	policies, diags := types.MapValueFrom(
 		ctx,
-		types.ObjectType{AttrTypes: networkSwitchPortVLANPolicyAttrTypes()},
+		types.ObjectType{AttrTypes: NetworkSwitchPortVLANPolicyAttrTypes()},
 		map[string]NetworkSwitchPortVLANPolicyModel{
 			"re0": {
 				Mode:         types.StringValue("trunk"),
@@ -34,7 +35,7 @@ func TestStandardSwitchRequestIncludesVLANPolicy(t *testing.T) {
 	}
 	defaultAccessVLAN := types.Int64Value(30)
 
-	request, diags := standardSwitchRequest(ctx, NetworkSwitchResourceModel{
+	request, diags := StandardSwitchRequest(ctx, NetworkSwitchResourceModel{
 		Name:              types.StringValue("debian-external"),
 		Private:           types.BoolValue(false),
 		MTU:               types.Int64Value(1500),
@@ -63,7 +64,7 @@ func TestStandardSwitchRequestIncludesVLANPolicy(t *testing.T) {
 }
 
 func TestStandardSwitchRequestIncludesLegacyVLAN(t *testing.T) {
-	request, diags := standardSwitchRequest(context.Background(), NetworkSwitchResourceModel{
+	request, diags := StandardSwitchRequest(context.Background(), NetworkSwitchResourceModel{
 		Name:               types.StringValue("debian-external"),
 		Private:            types.BoolValue(false),
 		MTU:                types.Int64Value(1500),
@@ -85,10 +86,10 @@ func TestStandardSwitchRequestIncludesLegacyVLAN(t *testing.T) {
 
 func TestStandardSwitchVLANConfigMismatchIsDetected(t *testing.T) {
 	request := &client.StandardSwitchRequest{VLAN: 30}
-	if standardSwitchVLANConfigMatches(&client.StandardSwitch{VLAN: 0}, request) {
+	if StandardSwitchVLANConfigMatches(&client.StandardSwitch{VLAN: 0}, request) {
 		t.Fatal("standardSwitchVLANConfigMatches() accepted an unapplied VLAN")
 	}
-	if !standardSwitchVLANConfigMatches(&client.StandardSwitch{VLAN: 30}, request) {
+	if !StandardSwitchVLANConfigMatches(&client.StandardSwitch{VLAN: 30}, request) {
 		t.Fatal("standardSwitchVLANConfigMatches() rejected the applied VLAN")
 	}
 }

@@ -157,7 +157,7 @@ func (r *UtilityDownloadResource) Create(ctx context.Context, req resource.Creat
 		return
 	}
 
-	existing, err := r.findMatchingDownload(data)
+	existing, err := r.FindMatchingDownload(data)
 	if err != nil {
 		resp.Diagnostics.AddError("Error checking for existing utility download", err.Error())
 		return
@@ -282,7 +282,7 @@ func (r *UtilityDownloadResource) ImportState(ctx context.Context, req resource.
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
 }
 
-func (r *UtilityDownloadResource) findMatchingDownload(data UtilityDownloadResourceModel) (*client.UtilityDownload, error) {
+func (r *UtilityDownloadResource) FindMatchingDownload(data UtilityDownloadResourceModel) (*client.UtilityDownload, error) {
 	downloads, err := r.client.ListUtilityDownloads()
 	if err != nil {
 		return nil, err

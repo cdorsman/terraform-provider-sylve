@@ -35,7 +35,7 @@ type UtilityDownloadRequest struct {
 }
 
 func (c *Client) ListUtilityDownloads() ([]UtilityDownload, error) {
-	body, err := c.doRequest("GET", "/utilities/downloads", nil)
+	body, err := c.DoRequest("GET", "/utilities/downloads", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +49,7 @@ func (c *Client) ListUtilityDownloads() ([]UtilityDownload, error) {
 }
 
 func (c *Client) CreateUtilityDownload(req *UtilityDownloadRequest) (*UtilityDownload, error) {
-	body, err := c.doRequest("POST", "/utilities/downloads", req)
+	body, err := c.DoRequest("POST", "/utilities/downloads", req)
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +66,7 @@ func (c *Client) CreateUtilityDownload(req *UtilityDownloadRequest) (*UtilityDow
 }
 
 func (c *Client) DeleteUtilityDownload(id int64) error {
-	body, err := c.doRequest("DELETE", fmt.Sprintf("/utilities/downloads/%d", id), nil)
+	body, err := c.DoRequest("DELETE", fmt.Sprintf("/utilities/downloads/%d", id), nil)
 	if err != nil {
 		if strings.Contains(err.Error(), "(404)") {
 			return nil
