@@ -216,17 +216,7 @@ func (r *NetworkSwitchResource) Create(ctx context.Context, req resource.CreateR
 
 	data.ID = types.Int64Value(id)
 
-	sw, err := r.client.GetStandardSwitch(id)
-	if err != nil || sw == nil {
-		resp.Diagnostics.AddError("Error reading switch after creation", fmt.Sprintf("%v", err))
-		return
-	}
-	if !StandardSwitchVLANConfigMatches(sw, switchRequest) {
-		resp.Diagnostics.AddError("Switch VLAN configuration mismatch", "Sylve did not apply the requested VLAN settings.")
-		return
-	}
-
-	r.setSwitchState(ctx, &data, sw, &resp.Diagnostics)
+	r.readVerifiedSwitch(ctx, id, switchRequest, "creation", &data, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -260,7 +250,7 @@ func (r *NetworkSwitchResource) Read(ctx context.Context, req resource.ReadReque
 
 func (r *NetworkSwitchResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan NetworkSwitchResourceModel
- 
+
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -271,24 +261,40 @@ func (r *NetworkSwitchResource) Update(ctx context.Context, req resource.UpdateR
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if err := r.client.UpdateStandardSwitch(plan.ID.ValueInt64(), switchRequest); err != nil {
+	id := plan.ID.ValueInt64()
+	if err := r.client.UpdateStandardSwitch(id, switchRequest); err != nil {
 		resp.Diagnostics.AddError("Error updating switch", err.Error())
 		return
 	}
-	sw, err := r.client.GetStandardSwitch(plan.ID.ValueInt64())
-	if err != nil || sw == nil {
-		resp.Diagnostics.AddError("Error reading switch after update", fmt.Sprintf("%v", err))
-		return
-	}
-	if !StandardSwitchVLANConfigMatches(sw, switchRequest) {
-		resp.Diagnostics.AddError("Switch VLAN configuration mismatch", "Sylve did not apply the requested VLAN settings.")
-		return
-	}
-	r.setSwitchState(ctx, &plan, sw, &resp.Diagnostics)
+
+	r.readVerifiedSwitch(ctx, id, switchRequest, "update", &plan, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+}
+
+// readVerifiedSwitch reads the switch back from Sylve after a create or update,
+// checks that the requested VLAN configuration was applied, and copies the
+// result into data. action is used in the error summary ("creation" or "update").
+func (r *NetworkSwitchResource) readVerifiedSwitch(
+	ctx context.Context,
+	id int64,
+	request *client.StandardSwitchRequest,
+	action string,
+	data *NetworkSwitchResourceModel,
+	diagnostics *diag.Diagnostics,
+) {
+	sw, err := r.client.GetStandardSwitch(id)
+	if err != nil || sw == nil {
+		diagnostics.AddError("Error reading switch after "+action, fmt.Sprintf("%v", err))
+		return
+	}
+	if !StandardSwitchVLANConfigMatches(sw, request) {
+		diagnostics.AddError("Switch VLAN configuration mismatch", "Sylve did not apply the requested VLAN settings.")
+		return
+	}
+	r.setSwitchState(ctx, data, sw, diagnostics)
 }
 
 func (r *NetworkSwitchResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
