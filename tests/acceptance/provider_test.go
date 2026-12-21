@@ -1,6 +1,7 @@
 package acceptance
 
 import (
+	"fmt"
 	"os"
 	"testing"
 
@@ -18,13 +19,23 @@ var testAccProtoV6ProviderFactories = map[string]func() (tfprotov6.ProviderServe
 
 func testAccPreCheck(t *testing.T) {
 	t.Helper()
-	for _, name := range []string{"SYLVE_HOST", "SYLVE_TOKEN"} {
-		if os.Getenv(name) == "" {
-			t.Fatalf("%s must be set for acceptance tests", name)
-		}
+	if os.Getenv("SYLVE_HOST") == "" {
+		t.Fatal("SYLVE_HOST must be set for acceptance tests")
+	}
+	if os.Getenv("SYLVE_TOKEN") == "" && (os.Getenv("SYLVE_USERNAME") == "" || os.Getenv("SYLVE_PASSWORD") == "") {
+		t.Fatal("set SYLVE_TOKEN, or SYLVE_USERNAME and SYLVE_PASSWORD, for acceptance tests")
 	}
 }
 
-func testAccClient() *client.Client {
-	return client.NewClient(os.Getenv("SYLVE_HOST"), os.Getenv("SYLVE_TOKEN"))
+func testAccClient() (*client.Client, error) {
+	host := os.Getenv("SYLVE_HOST")
+	token := os.Getenv("SYLVE_TOKEN")
+	if token == "" {
+		tok, err := client.NewClient(host, "").Login(os.Getenv("SYLVE_USERNAME"), os.Getenv("SYLVE_PASSWORD"))
+		if err != nil {
+			return nil, fmt.Errorf("logging in to Sylve: %w", err)
+		}
+		token = tok
+	}
+	return client.NewClient(host, token), nil
 }

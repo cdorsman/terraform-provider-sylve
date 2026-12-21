@@ -51,7 +51,11 @@ resource "sylve_jail" "test" {
 }
 
 func testAccCheckJailDestroyed(_ *terraform.State) error {
-	_, err := testAccClient().GetJail(testAccJailCTID)
+	c, err := testAccClient()
+	if err != nil {
+		return err
+	}
+	_, err = c.GetJail(testAccJailCTID)
 	if err == nil {
 		return fmt.Errorf("jail %d still exists after destroy", testAccJailCTID)
 	}
