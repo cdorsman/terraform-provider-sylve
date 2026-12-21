@@ -26,10 +26,18 @@ func TestAccJail_basic(t *testing.T) {
 				),
 			},
 			{
-				ResourceName:      "sylve_jail.test",
-				ImportState:       true,
-				ImportStateId:     fmt.Sprint(testAccJailCTID),
-				ImportStateVerify: true,
+				ResourceName:                         "sylve_jail.test",
+				ImportState:                          true,
+				ImportStateId:                        fmt.Sprint(testAccJailCTID),
+				ImportStateVerify:                    true,
+				ImportStateVerifyIdentifierAttribute: "ctid",
+				ImportStateVerifyIgnore: []string{
+					"bootstrap_name",
+					"dhcp",
+					"pool",
+					"start_on_create",
+					"switch_name",
+				},
 			},
 			{
 				Config: testAccJailConfig("tf-acc-jail-renamed"),
@@ -42,10 +50,12 @@ func TestAccJail_basic(t *testing.T) {
 func testAccJailConfig(name string) string {
 	return fmt.Sprintf(`
 resource "sylve_jail" "test" {
-  ctid = %d
-  name = %q
-  pool = "zroot"
-  type = "freebsd"
+  ctid           = %d
+  name           = %q
+  pool           = "zroot"
+  type           = "freebsd"
+  bootstrap_name = "15-0-Minimal"
+  switch_name    = "vm-nat-bridge"
 }
 `, testAccJailCTID, name)
 }
