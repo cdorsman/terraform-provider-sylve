@@ -179,11 +179,7 @@ func (r *UtilityDownloadResource) Create(ctx context.Context, req resource.Creat
 	data.ID = types.Int64Value(download.ID)
 	data.Filename = types.StringValue(optionalString(data.Filename))
 	data.StoragePool = types.StringValue(optionalString(data.StoragePool))
-	data.Status = types.StringValue(download.Status)
-	data.Path = types.StringValue(download.Path)
-	data.UUID = types.StringValue(download.UUID)
-	data.Error = types.StringValue(download.Error)
-	data.ExtractedPath = types.StringValue(download.ExtractedPath)
+	setDownloadStatus(&data, download)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -313,6 +309,11 @@ func (r *UtilityDownloadResource) setDownloadState(data *UtilityDownloadResource
 	data.IgnoreTLS = types.BoolValue(download.IgnoreTLS)
 	data.AutomaticExtraction = types.BoolValue(download.AutomaticExtraction)
 	data.AutomaticRawConversion = types.BoolValue(download.AutomaticRawConversion)
+	setDownloadStatus(data, download)
+}
+
+// setDownloadStatus copies the fields that Sylve reports after a download starts or changes state.
+func setDownloadStatus(data *UtilityDownloadResourceModel, download *client.UtilityDownload) {
 	data.Status = types.StringValue(download.Status)
 	data.Path = types.StringValue(download.Path)
 	data.UUID = types.StringValue(download.UUID)
