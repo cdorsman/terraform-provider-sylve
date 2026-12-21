@@ -1,7 +1,7 @@
 terraform {
   required_providers {
     sylve = {
-      source = "alchemilla.io/sylve/sylve"
+      source = "cdorsman/sylve"
     }
   }
 }

@@ -19,7 +19,7 @@ func main() {
 	flag.Parse()
 
 	opts := providerserver.ServeOpts{
-		Address: "alchemilla.io/sylve/sylve",
+		Address: "registry.terraform.io/cdorsman/sylve",
 		Debug:   debug,
 	}
 

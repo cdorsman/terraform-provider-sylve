@@ -36,7 +36,7 @@ Add this to `~/.terraformrc`, using the absolute path of the directory that cont
 ```hcl
 provider_installation {
   dev_overrides {
-    "alchemilla.io/sylve/sylve" = "/path/to/terraform-provider-sylve"
+    "registry.terraform.io/cdorsman/sylve" = "/path/to/terraform-provider-sylve"
   }
   direct {}
 }
@@ -49,7 +49,7 @@ With a dev override, skip `terraform init` for the provider and run `terraform p
 ```hcl
 terraform {
   required_providers {
-    sylve = { source = "alchemilla.io/sylve/sylve" }
+    sylve = { source = "cdorsman/sylve" }
   }
 }
 
