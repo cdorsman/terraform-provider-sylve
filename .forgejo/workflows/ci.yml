@@ -11,7 +11,14 @@ jobs:
       image: golang:1.25-bookworm
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+          SHA: ${{ github.sha }}
+        run: |
+          git init -q .
+          git remote add origin "$REPO_URL"
+          git fetch -q --tags origin
+          git checkout -q "$SHA"
 
       - name: Install Terraform
         run: |
