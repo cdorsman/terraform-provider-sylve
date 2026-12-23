@@ -45,7 +45,7 @@ jobs:
           echo "GPG_FINGERPRINT=$FP" >> "$GITHUB_ENV"
 
       - name: Install GoReleaser
-        run: go install github.com/goreleaser/goreleaser/v2@latest
+        run: go install github.com/goreleaser/goreleaser/v2@v2.13.3
 
       - name: Run GoReleaser
         run: $(go env GOPATH)/bin/goreleaser release --clean
