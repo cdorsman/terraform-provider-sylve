@@ -10,6 +10,13 @@ jobs:
     container:
       image: golang:1.25-bookworm
     steps:
+      - name: Trust internal CA
+        env:
+          ROOT_CA: ${{ secrets.ROOT_CA }}
+        run: |
+          printf '%s\n' "$ROOT_CA" > /usr/local/share/ca-certificates/praganonut-root.crt
+          update-ca-certificates
+
       - name: Checkout
         env:
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
