@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: docker
+    container:
+      image: golang:1.25-bookworm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Build provider
+        run: go build -o /tmp/sylve-provider/terraform-provider-sylve .
+
+      - name: Point Terraform at the local provider build
+        run: |
+          cat > /tmp/sylve-terraformrc <<'EOF'
+          provider_installation {
+            dev_overrides {
+              "registry.terraform.io/cdorsman/sylve" = "/tmp/sylve-provider"
+            }
+            direct {}
+          }
+          EOF
+          echo "TF_CLI_CONFIG_FILE=/tmp/sylve-terraformrc" >> "$GITHUB_ENV"
+
+      - name: Unit tests
+        run: make test
+
+      - name: Validate examples
+        run: terraform -chdir=examples validate

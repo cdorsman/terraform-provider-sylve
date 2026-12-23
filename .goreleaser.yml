@@ -39,5 +39,12 @@ signs:
       - "--detach-sign"
       - "${artifact}"
 
+gitea_urls:
+  api: "{{ .Env.FORGEJO_API_URL }}"
+  download: "{{ .Env.FORGEJO_SERVER_URL }}"
+
 release:
+  gitea:
+    owner: "{{ .Env.FORGEJO_OWNER }}"
+    name: "{{ .Env.FORGEJO_REPO }}"
   draft: false
