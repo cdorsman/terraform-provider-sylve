@@ -145,6 +145,23 @@ func (c *Client) CreateStandardSwitch(req *StandardSwitchRequest) (int64, error)
 	return id, nil
 }
 
+// ListStandardSwitches returns every standard switch on the host.
+func (c *Client) ListStandardSwitches() ([]StandardSwitch, error) {
+	body, err := c.DoRequest("GET", "/network/switch", nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var switches struct {
+		Standard []StandardSwitch `json:"standard"`
+	}
+	if err := json.Unmarshal(body, &switches); err != nil {
+		return nil, fmt.Errorf("error unmarshaling switches: %w", err)
+	}
+
+	return switches.Standard, nil
+}
+
 // GetStandardSwitch returns nil when no standard switch with the given id exists.
 func (c *Client) GetStandardSwitch(id int64) (*StandardSwitch, error) {
 	body, err := c.DoRequest("GET", "/network/switch", nil)

@@ -38,9 +38,8 @@ type VMFromTemplateResourceModel struct {
 	CloudInitPrefix          types.String `tfsdk:"cloud_init_prefix"`
 	CloudInitNetworkConfig   types.String `tfsdk:"cloud_init_network_config"`
 	InterfaceName            types.String `tfsdk:"interface_name"`
-	IPv4Address              types.String `tfsdk:"ipv4_address"`
-	IPv4Gateway              types.String `tfsdk:"ipv4_gateway"`
-	DNSServers               types.List   `tfsdk:"dns_servers"`
+	SwitchName               types.String `tfsdk:"switch_name"`
+	SSHPublicKeys            types.List   `tfsdk:"ssh_public_keys"`
 }
 
 func (r *VMFromTemplateResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -77,28 +76,23 @@ func (r *VMFromTemplateResource) Schema(_ context.Context, _ resource.SchemaRequ
 				Optional:            true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
+			"switch_name": schema.StringAttribute{
+				MarkdownDescription: "Standard switch for the clone's first interface. When omitted, the non-private switch with the lowest ID is used, so the clone is reachable on the LAN. Set a host-only (private) switch to isolate it. Changing it recreates the VM.",
+				Optional:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
 			"cloud_init_network_config": schema.StringAttribute{
-				MarkdownDescription: "Raw cloud-init network config (netplan version 2 YAML) for this VM only, replacing the template's. Cannot be combined with `ipv4_address`. Changing it recreates the VM.",
+				MarkdownDescription: "Raw cloud-init network config (netplan version 2 YAML) for this VM only. It must set `dhcp4: true` for `interface_name`. When omitted, the provider writes a DHCP config for `interface_name`. Changing it recreates the VM.",
 				Optional:            true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"interface_name": schema.StringAttribute{
-				MarkdownDescription: "Guest interface that gets the static address, for example `enp0s3`. Defaults to `enp0s3`. Used with `ipv4_address`. Changing it recreates the VM.",
+				MarkdownDescription: "Guest interface that gets DHCP on the first interface's switch, for example `enp0s3`. Defaults to `enp0s3`. Changing it recreates the VM.",
 				Optional:            true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
-			"ipv4_address": schema.StringAttribute{
-				MarkdownDescription: "Static IPv4 address in CIDR form, for example `10.10.10.50/24`. The provider writes a netplan config for `interface_name`, so the guest does not wait for DHCP. Cannot be combined with `cloud_init_network_config`. Changing it recreates the VM.",
-				Optional:            true,
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
-			},
-			"ipv4_gateway": schema.StringAttribute{
-				MarkdownDescription: "IPv4 default gateway for `ipv4_address`, for example `10.10.10.1`. It must be in the same subnet. Changing it recreates the VM.",
-				Optional:            true,
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
-			},
-			"dns_servers": schema.ListAttribute{
-				MarkdownDescription: "DNS servers for the static configuration, used with `ipv4_address`. Changing it recreates the VM.",
+			"ssh_public_keys": schema.ListAttribute{
+				MarkdownDescription: "SSH public keys added to the clone's cloud-init `ssh_authorized_keys`, for the guest's default user. Keys already in the template's user data are kept. Requires cloud-init in the guest and a first boot of the clone. Changing it recreates the VM.",
 				ElementType:         types.StringType,
 				Optional:            true,
 				PlanModifiers:       []planmodifier.List{listplanmodifier.RequiresReplace()},
@@ -127,33 +121,40 @@ func (r *VMFromTemplateResource) Create(ctx context.Context, req resource.Create
 		return
 	}
 
-	networkConfig := data.CloudInitNetworkConfig
-	if isKnownString(data.IPv4Address) {
-		if isKnownString(data.CloudInitNetworkConfig) {
-			resp.Diagnostics.AddError("Conflicting network settings", "Set either `ipv4_address` or `cloud_init_network_config`, not both.")
+	iface := "enp0s3"
+	if isKnownString(data.InterfaceName) {
+		iface = data.InterfaceName.ValueString()
+	}
+	networkConfig := NetplanDHCPConfig(iface)
+	if isKnownString(data.CloudInitNetworkConfig) {
+		if err := ValidateDHCPNetworkConfig(data.CloudInitNetworkConfig.ValueString(), iface); err != nil {
+			resp.Diagnostics.AddAttributeError(path.Root("cloud_init_network_config"), "Invalid network config", err.Error())
 			return
 		}
-		iface := "enp0s3"
-		if isKnownString(data.InterfaceName) {
-			iface = data.InterfaceName.ValueString()
-		}
-		var dns []string
-		if !data.DNSServers.IsNull() && !data.DNSServers.IsUnknown() {
-			resp.Diagnostics.Append(data.DNSServers.ElementsAs(ctx, &dns, false)...)
-			if resp.Diagnostics.HasError() {
-				return
-			}
-		}
-		gateway := ""
-		if isKnownString(data.IPv4Gateway) {
-			gateway = data.IPv4Gateway.ValueString()
-		}
-		rendered, err := NetplanStaticConfig(iface, data.IPv4Address.ValueString(), gateway, dns)
-		if err != nil {
-			resp.Diagnostics.AddError("Invalid static network settings", err.Error())
+		networkConfig = data.CloudInitNetworkConfig.ValueString()
+	}
+
+	switches, err := r.client.ListStandardSwitches()
+	if err != nil {
+		resp.Diagnostics.AddError("Error listing switches", err.Error())
+		return
+	}
+	firstSwitch, err := PickFirstSwitch(switches, data.SwitchName.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddAttributeError(path.Root("switch_name"), "Invalid switch", err.Error())
+		return
+	}
+
+	var sshKeys []string
+	if !data.SSHPublicKeys.IsNull() && !data.SSHPublicKeys.IsUnknown() {
+		resp.Diagnostics.Append(data.SSHPublicKeys.ElementsAs(ctx, &sshKeys, false)...)
+		if resp.Diagnostics.HasError() {
 			return
 		}
-		networkConfig = types.StringValue(rendered)
+		if err := ValidateSSHPublicKeys(sshKeys); err != nil {
+			resp.Diagnostics.AddAttributeError(path.Root("ssh_public_keys"), "Invalid SSH public key", err.Error())
+			return
+		}
 	}
 
 	rid := uint(data.RID.ValueInt64())
@@ -182,11 +183,41 @@ func (r *VMFromTemplateResource) Create(ctx context.Context, req resource.Create
 		return
 	}
 
-	if isKnownString(networkConfig) {
-		if err := updateVMCloudInit(r.client, rid, types.StringNull(), types.StringNull(), networkConfig); err != nil {
-			resp.Diagnostics.AddError("Error writing cloud-init network config to cloned VM", err.Error())
+	cloned, err := r.client.GetVM(rid)
+	if err != nil {
+		resp.Diagnostics.AddError("Error reading cloned VM", err.Error())
+		return
+	}
+	first := FirstVMNetwork(cloned.Networks)
+	if first == nil {
+		resp.Diagnostics.AddError("Cloned VM has no network interface", "The clone has no interface to attach to the first switch.")
+		return
+	}
+	if first.EffectiveSwitchName() != firstSwitch {
+		if _, err := r.client.UpdateVMNetwork(rid, first.ID, &client.VMNetworkUpdateRequest{SwitchName: firstSwitch}); err != nil {
+			resp.Diagnostics.AddError("Error attaching first interface to switch", err.Error())
 			return
 		}
+	}
+
+	if err := r.client.SetVMSerialConsole(rid, true); err != nil {
+		resp.Diagnostics.AddError("Error enabling serial console on cloned VM", err.Error())
+		return
+	}
+
+	userData := types.StringNull()
+	if len(sshKeys) > 0 {
+		merged, err := AddSSHKeysToUserData(cloned.CloudInitData, sshKeys)
+		if err != nil {
+			resp.Diagnostics.AddAttributeError(path.Root("ssh_public_keys"), "Error adding SSH keys to cloud-init", err.Error())
+			return
+		}
+		userData = types.StringValue(merged)
+	}
+
+	if err := updateVMCloudInit(r.client, rid, userData, types.StringNull(), types.StringValue(networkConfig)); err != nil {
+		resp.Diagnostics.AddError("Error writing cloud-init settings to cloned VM", err.Error())
+		return
 	}
 
 	vm, err := r.client.GetVM(rid)

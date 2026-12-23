@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -152,6 +153,10 @@ type VMDataModel struct {
 	CPUs        types.Int64  `tfsdk:"cpus"`
 	RAM         types.Int64  `tfsdk:"ram"`
 	State       types.Int64  `tfsdk:"state"`
+	Hostname    types.String `tfsdk:"hostname"`
+	IPv4        types.String `tfsdk:"ipv4"`
+	Netmask     types.String `tfsdk:"netmask"`
+	Gateway     types.String `tfsdk:"gateway"`
 }
 
 func (d *VMsDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -195,6 +200,22 @@ func (d *VMsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, re
 							MarkdownDescription: "Numeric power state reported by Sylve.",
 							Computed:            true,
 						},
+						"hostname": schema.StringAttribute{
+							MarkdownDescription: "Hostname from the cloud-init `local-hostname`, or the VM name when none is set. Null when the VM has no cloud-init meta-data.",
+							Computed:            true,
+						},
+						"ipv4": schema.StringAttribute{
+							MarkdownDescription: "IPv4 address without prefix. Taken from the QEMU Guest Agent when the VM is running and the agent responds, otherwise from the static cloud-init network config. Null when neither is available.",
+							Computed:            true,
+						},
+						"netmask": schema.StringAttribute{
+							MarkdownDescription: "Dotted netmask of `ipv4`, for example `255.255.255.0`. Null when `ipv4` is null or the netmask is unknown.",
+							Computed:            true,
+						},
+						"gateway": schema.StringAttribute{
+							MarkdownDescription: "IPv4 default gateway from the cloud-init network config. Null when none is set.",
+							Computed:            true,
+						},
 					},
 				},
 			},
@@ -223,6 +244,35 @@ func (d *VMsDataSource) Read(ctx context.Context, req datasource.ReadRequest, re
 
 	var vmModels []VMDataModel
 	for _, vm := range vms {
+		// The list response omits cloud-init data, so each VM is fetched for its network config.
+		detail, err := d.client.GetVM(vm.RID)
+		if err != nil {
+			resp.Diagnostics.AddError("Error reading VM", fmt.Sprintf("VM %d: %s", vm.RID, err))
+			return
+		}
+
+		ipv4 := VMIPv4{}
+		parsed, err := ParseVMIPv4(detail.CloudInitNetworkConfig, detail.CloudInitMetaData)
+		if err != nil {
+			resp.Diagnostics.AddWarning("Cannot parse cloud-init settings", fmt.Sprintf("VM %d: %s", vm.RID, err))
+		} else {
+			ipv4 = parsed
+		}
+
+		// The guest agent reports the live address, which also covers DHCP. It only
+		// answers while the VM runs with an agent installed, so errors keep the cloud-init values.
+		if info, err := d.client.GetVMGuestAgent(vm.RID); err == nil {
+			if address, netmask := GuestIPv4(info); address != "" {
+				ipv4.Address = address
+				ipv4.Netmask = netmask
+			}
+		}
+
+		hostname := ipv4.Hostname
+		if hostname == "" {
+			hostname = vm.Name
+		}
+
 		vmModels = append(vmModels, VMDataModel{
 			Rid:         types.Int64Value(int64(vm.RID)),
 			Name:        types.StringValue(vm.Name),
@@ -230,6 +280,10 @@ func (d *VMsDataSource) Read(ctx context.Context, req datasource.ReadRequest, re
 			CPUs:        types.Int64Value(vm.CPUSockets * vm.CPUCores * vm.CPUThreads),
 			RAM:         types.Int64Value(vm.RAM),
 			State:       types.Int64Value(vm.State),
+			Hostname:    types.StringValue(hostname),
+			IPv4:        nullableString(ipv4.Address),
+			Netmask:     nullableString(ipv4.Netmask),
+			Gateway:     nullableString(ipv4.Gateway),
 		})
 	}
 

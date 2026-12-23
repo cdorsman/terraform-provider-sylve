@@ -129,7 +129,7 @@ func (r *VMResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *r
 				PlanModifiers:       replaceStr,
 			},
 			"switch_name": schema.StringAttribute{
-				MarkdownDescription: "Name of the standard switch to attach the VM to. Changing it recreates the VM.",
+				MarkdownDescription: "Standard switch for the VM's first interface. When omitted, the non-private switch with the lowest ID is used, so the VM is reachable on the LAN. Set a host-only (private) switch to isolate it. Changing it recreates the VM.",
 				Optional:            true,
 				PlanModifiers:       replaceStr,
 			},
@@ -182,6 +182,17 @@ func (r *VMResource) Create(ctx context.Context, req resource.CreateRequest, res
 		return
 	}
 
+	switches, err := r.client.ListStandardSwitches()
+	if err != nil {
+		resp.Diagnostics.AddError("Error listing switches", err.Error())
+		return
+	}
+	firstSwitch, err := PickFirstSwitch(switches, data.SwitchName.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddAttributeError(path.Root("switch_name"), "Invalid switch", err.Error())
+		return
+	}
+
 	createReq := &client.VMCreateRequest{
 		RID:                  uint(data.RID.ValueInt64()),
 		Name:                 data.Name.ValueString(),
@@ -197,7 +208,7 @@ func (r *VMResource) Create(ctx context.Context, req resource.CreateRequest, res
 		StorageType:          data.StorageType.ValueString(),
 		StorageEmulationType: data.StorageEmulationType.ValueString(),
 		SwitchEmulationType:  data.SwitchEmulationType.ValueString(),
-		SwitchName:           data.SwitchName.ValueString(),
+		SwitchName:           firstSwitch,
 		VNCEnabled:           data.VNCEnabled.ValueBool(),
 		VNCPort:              data.VNCPort.ValueInt64(),
 		VNCResolution:        data.VNCResolution.ValueString(),
@@ -205,6 +216,11 @@ func (r *VMResource) Create(ctx context.Context, req resource.CreateRequest, res
 
 	if err := r.client.CreateVM(createReq); err != nil {
 		resp.Diagnostics.AddError("Error creating VM", err.Error())
+		return
+	}
+
+	if err := r.client.SetVMSerialConsole(createReq.RID, true); err != nil {
+		resp.Diagnostics.AddError("Error enabling serial console", err.Error())
 		return
 	}
 

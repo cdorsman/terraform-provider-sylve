@@ -308,6 +308,32 @@ func (c *Client) GetVM(rid uint) (*VM, error) {
 	return &vm, nil
 }
 
+// VMGuestAgentInfo is the network state a running VM reports through the QEMU Guest Agent.
+type VMGuestAgentInfo struct {
+	Interfaces []VMGuestInterface `json:"interfaces"`
+}
+
+type VMGuestInterface struct {
+	Name            string             `json:"name"`
+	HardwareAddress string             `json:"hardware-address"`
+	IPAddresses     []VMGuestIPAddress `json:"ip-addresses"`
+}
+
+type VMGuestIPAddress struct {
+	Address string `json:"ip-address"`
+	Prefix  int    `json:"prefix"`
+}
+
+// GetVMGuestAgent returns the interfaces reported by the guest agent. It fails when
+// the VM is not running or the agent is not installed or not responding.
+func (c *Client) GetVMGuestAgent(rid uint) (*VMGuestAgentInfo, error) {
+	info, err := doJSON[VMGuestAgentInfo](c, "VM guest agent", "GET", fmt.Sprintf("/vm/%d/guest-agent", rid), nil)
+	if err != nil {
+		return nil, err
+	}
+	return &info, nil
+}
+
 func (c *Client) UpdateVMName(rid uint, name string) error {
 	_, err := c.DoRequest("PATCH", fmt.Sprintf("/vm/%d/name", rid), map[string]string{"name": name})
 	return err
@@ -342,6 +368,13 @@ func (c *Client) UpdateVMCloudInit(rid uint, data, metadata, networkConfig strin
 		"metadata":      metadata,
 		"networkConfig": networkConfig,
 	})
+	return err
+}
+
+// SetVMSerialConsole enables or disables the VM's serial console.
+// Sylve requires the VM to be shut off.
+func (c *Client) SetVMSerialConsole(rid uint, enabled bool) error {
+	_, err := c.DoRequest("PUT", fmt.Sprintf("/vm/%d/options/serial-console", rid), map[string]bool{"enabled": enabled})
 	return err
 }
 

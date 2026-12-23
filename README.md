@@ -20,7 +20,7 @@ Manage a [Sylve](https://sylve.io) node (Bhyve VMs, jails, ZFS and networking on
 | `sylve_system_settings` | Usable ZFS pools and enabled services |
 | `sylve_zfs_dataset` | ZFS filesystems |
 
-Data sources: `sylve_vms`, `sylve_jails`. Full argument lists are in each resource's schema; see [examples/](examples) for working configurations.
+Data sources: `sylve_vms` (per VM: `hostname`, `ipv4`, `netmask`, `gateway`. For a running VM, `ipv4` and `netmask` come from the QEMU Guest Agent when it responds, so DHCP addresses work; otherwise they come from the static cloud-init settings. See [Guest agent](#guest-agent-for-vm-ip-addresses).) `sylve_jails`. Full argument lists are in each resource's schema; see [examples/](examples) for working configurations.
 
 ## Install
 
@@ -135,17 +135,62 @@ guest needs cloud-init installed for these to take effect.
 
 `sylve_vm_from_template` accepts `rewrite_cloud_init_identity` (sets a unique
 `local-hostname` and `instance-id` per clone, using `cloud_init_prefix` or the VM
-name), and static addressing per clone: `ipv4_address` (CIDR, for example
-`10.10.10.50/24`), `ipv4_gateway`, `dns_servers` and `interface_name` (default
-`enp0s3`). The provider writes a netplan config from these, so the guest gets
-the address without DHCP. For anything else, `cloud_init_network_config` takes
-a raw netplan YAML string; it cannot be combined with `ipv4_address`. The
-network config is written to the clone after it is created, so the VM must be
-shut off for that step.
+name). The first interface of every clone uses DHCP:
+
+- `switch_name` on `sylve_vm` and `sylve_vm_from_template` selects the switch for
+  the first interface. When omitted, the non-private switch with the lowest ID is
+  used, so the VM is reachable on the LAN (for example from Ansible). Set a
+  host-only (private) switch to isolate the VM. Clones get their first interface
+  moved to this switch.
+- The provider writes a netplan config with `dhcp4: true` for `interface_name`
+  (default `enp0s3`) to each clone. `ipv4_address`, `ipv4_gateway` and
+  `dns_servers` were removed, so a static address on the first interface is no
+  longer possible.
+- `cloud_init_network_config` takes a raw netplan YAML string instead. It must
+  set `dhcp4: true` for `interface_name`. The network config is written to the
+  clone after it is created, so the VM must be shut off for that step.
 
 Sylve also supports downloading files from a URL onto the node through its
 Utilities API. The resource tracks the queued download and its status; it does
 not download VM-template datasets to the Terraform machine.
+
+### SSH keys for clones
+
+`sylve_vm_from_template` accepts `ssh_public_keys` (a list of public keys). They
+are added to the clone's cloud-init `ssh_authorized_keys` for the guest's default
+user, and the template's user data is kept. The provider rejects private keys. The
+keys apply on the clone's first boot, so keep `rewrite_cloud_init_identity` on, or
+give each clone a new instance-id. The provider writes the user data while the
+clone is shut off.
+
+### Serial console
+
+`sylve_vm` and `sylve_vm_from_template` enable the VM's serial console when they
+create the VM. This is always on and cannot be turned off through the provider.
+Sylve only allows the change while the VM is shut off, so the provider does it
+before the VM starts. Existing VMs are not changed. Open the console on the Sylve
+node with `sylve vms access serial --rid <RID>`.
+
+### Guest agent for VM IP addresses
+
+The `sylve_vms` data source reads a running VM's live addresses through the
+QEMU Guest Agent (`GET /api/vm/{rid}/guest-agent`). The agent is not installed
+by Sylve, so add it to the guest through cloud-init in the template:
+
+```yaml
+#cloud-config
+packages:
+  - qemu-guest-agent
+runcmd:
+  - systemctl enable --now qemu-guest-agent
+```
+
+Also enable the agent on each VM while it is powered off, with
+`doas sylve vms qga ...` (see Sylve's guest-agent guide) or
+`PUT /api/vm/{rid}/options/qemu-guest-agent`. The provider does not change this
+setting itself. If the agent does not answer, the data source falls back to the
+static cloud-init address, and `ipv4` is null for DHCP VMs without a static
+configuration.
 
 ```hcl
 resource "sylve_utility_download" "vm_image" {
